@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { AnimationMixer, Quaternion, Vector3 } from 'three';
+import { contactRig } from '../scripts/rider-contact.mjs';
+
+test('the exported ribcage, chest and glutes carry graded weights on the intended tissue',async()=>{
+  const {mesh}=await contactRig(),g=mesh.geometry;
+  const names=mesh.skeleton.bones.map(b=>b.name);
+  const regions=['LeftPectoral','RightPectoral','LeftGlute','RightGlute','Ribcage'];
+  const strong=new Map(regions.map(n=>[n,0])),feather=new Map(strong);
+  for(let i=0;i<g.attributes.position.count;i++){
+    const p=new Vector3().fromBufferAttribute(g.attributes.position,i);
+    let total=0;
+    for(let k=0;k<4;k++){
+      const w=g.attributes.skinWeight.getComponent(i,k);
+      total+=w;
+      const name=names[g.attributes.skinIndex.getComponent(i,k)];
+      if(w<=0 || !strong.has(name))continue;
+      if(w>.5)strong.set(name,strong.get(name)!+1);
+      if(w>.02 && w<.2)feather.set(name,feather.get(name)!+1);
+      if(name==='Ribcage'){
+        assert.ok(p.y>1.04 && p.y<1.35 && Math.abs(p.x)<.21);
+      }else{
+        assert.ok(name.startsWith('Left')?p.x>0:p.x<0);
+        if(name.endsWith('Glute'))assert.ok(p.y>.775 && p.y<1 && p.z<.013);
+        else assert.ok(p.y>1.117 && p.y<1.33 && p.z>.011);
+      }
+    }
+    assert.ok(Math.abs(total-1)<1e-5);
+  }
+  for(const name of regions)assert.ok(strong.get(name)!>20 && feather.get(name)!>15,name+' skin gradient');
+});
+
+test('chest and glute surfaces deform independently of the rigid skeleton during breathing and strokes',async()=>{
+  const {rider,scene,mesh,animations}=await contactRig(),mixer=new AnimationMixer(scene);
+  const g=mesh.geometry,bones=mesh.skeleton.bones;
+  const controls=bones.filter(b=>/Pectoral|Glute|Ribcage/.test(b.name)).map(b=>({b,rest:b.position.clone()}));
+  const samples=controls.filter(({b})=>b.name!=='Ribcage').map(({b})=>{
+    const index=bones.indexOf(b),verts:number[]=[];
+    for(let i=0;i<g.attributes.position.count;i++)for(let k=0;k<4;k++)
+      if(g.attributes.skinIndex.getComponent(i,k)===index && g.attributes.skinWeight.getComponent(i,k)>.62)verts.push(i);
+    assert.ok(verts.length>=12);
+    return {name:b.name,verts,parent:mesh.skeleton.getBoneByName(b.name.endsWith('Glute')?'Hips':'Spine01')!};
+  });
+  function center(verts:number[]){
+    const c=new Vector3(),p=new Vector3();
+    for(const v of verts)c.add(mesh.getVertexPosition(v,p).applyMatrix4(mesh.matrixWorld));
+    return c.divideScalar(verts.length);
+  }
+  for(const clipName of ['LineupRight','LineupLeft','Paddle','PopUp']){
+    const clip=animations.find(c=>c.name===clipName)!;
+    const action=mixer.clipAction(clip).play();action.paused=true;
+    const motion=samples.map(()=>[] as Vector3[]),peak=samples.map(()=>0);
+    for(let i=0;i<=48;i++){
+      action.time=clip.duration*i/48;mixer.update(0);rider.updateMatrixWorld(true);
+      const withSkin=samples.map(s=>center(s.verts));
+      const saved=controls.map(({b})=>({position:b.position.clone(),scale:b.scale.clone()}));
+      for(const {b,rest} of controls){b.position.copy(rest);b.scale.setScalar(1);}
+      rider.updateMatrixWorld(true);
+      samples.forEach((s,j)=>{
+        const local=withSkin[j].sub(center(s.verts)).applyQuaternion(s.parent.getWorldQuaternion(new Quaternion()).invert());
+        motion[j].push(local);peak[j]=Math.max(peak[j],local.length());
+      });
+      controls.forEach(({b},j)=>{b.position.copy(saved[j].position);b.scale.copy(saved[j].scale);});
+    }
+    for(const [j,s] of samples.entries()){
+      const excursion=Math.max(...motion[j].flatMap(a=>motion[j].map(b=>a.distanceTo(b))));
+      const minimum=clipName==='PopUp'?.014:s.name.endsWith('Glute')?.0035:.008;
+      assert.ok(peak[j]<.05 && excursion>minimum,clipName+' '+s.name+' secondary excursion '+excursion);
+    }
+    action.stop();
+  }
+});

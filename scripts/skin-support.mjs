@@ -69,7 +69,7 @@ export function skinSupport(gltf,bytes,nodes) {
       return matrix;
     },(rest,p)=>{
       if(!seated)return;
-      const heel=rest.y<.082 && rest.z<.023 && (index===0?rest.x>0:rest.x<0);
+      const heel=rest.y<.082 && rest.z<.023 && (seated==='Right'?rest.x>0:rest.x<0);
       if(!heel && (rest.y<.57 || rest.y>.94 || Math.abs(rest.x)>.24))return;
       p.y=Math.max(p.y,deckHeight(p.x,p.z)-DECK_HEIGHT+.0005);
     });

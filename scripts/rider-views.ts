@@ -29,12 +29,40 @@ export async function inspection(asset=url,direction:1|-1=1) {
   render.setSize(720,440);
   const camera=new THREE.OrthographicCamera(-1.37,1.37,.837,-.837,.01,12);
   const views={side:[-4,.58,.15],rail:[-4,.035,.04],stern:[1.45,.43,-3.4],bow:[-1.65,1.23,2.8],above:[-.2,4,.01],below:[-1.3,-2.7,1.0]};
-  return function shot(clip:string,phase:number,angle:keyof typeof views | "LeftFoot" | "RightFoot" | "hipFront" | "hipRear", raw=false) {
-    if(clip==='Replay'){
-      if(tick<0 || phase<tick){simulation=new SurfSimulation(direction);tick=0;animator.update(simulation.state);}
+  const originalMaterial=mesh.material;
+  let weightMaterial:THREE.MeshStandardMaterial|undefined;
+  function showWeights(){
+    if(!weightMaterial){
+      const palette:Record<string,THREE.Color>={
+        Ribcage:new THREE.Color('#59c5b0'),LeftPectoral:new THREE.Color('#fa9c48'),
+        RightPectoral:new THREE.Color('#d87952'),LeftGlute:new THREE.Color('#87a9ed'),RightGlute:new THREE.Color('#ad84d5'),
+      };
+      const g=mesh.geometry,colors=[],neutral=new THREE.Color('#505a62');
+      for(let i=0;i<g.attributes.position.count;i++){
+        const color=neutral.clone();
+        for(let j=0;j<4;j++){
+          const name=mesh.skeleton.bones[g.attributes.skinIndex.getComponent(i,j)].name;
+          if(palette[name]){
+            const w=g.attributes.skinWeight.getComponent(i,j);
+            color.r+=w*(palette[name].r-neutral.r);color.g+=w*(palette[name].g-neutral.g);color.b+=w*(palette[name].b-neutral.b);
+          }
+        }
+        colors.push(color.r,color.g,color.b);
+      }
+      g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+      weightMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});
+    }
+    mesh.material=weightMaterial;
+  }
+  return function shot(clip:string,phase:number,angle:keyof typeof views | "LeftFoot" | "RightFoot" | "hipFront" | "hipRear" | "chest" | "glutes", raw=false, weights=false) {
+    if(weights)showWeights();else mesh.material=originalMaterial;
+    if(clip==='Bind'){
+      mixer.stopAllAction();mesh.skeleton.pose();mesh.morphTargetInfluences?.fill(0);tick=-1;
+    }else if(clip==='Replay'){
+      if(tick<0 || phase<tick){mixer.stopAllAction();simulation=new SurfSimulation(direction);tick=0;animator.update(simulation.state);}
       while(tick<phase){simulation.step(replayInput(tick,direction),1/60);tick++;animator.update(simulation.state);}
     }else{
-      mixer.stopAllAction();
+      tick=-1;mixer.stopAllAction();
       const animation=animations.find(a=>a.name===clip)!;
       const action=mixer.clipAction(animation).play();
       action.paused=true;action.time=animation.duration*phase;mixer.update(0);
@@ -47,7 +75,20 @@ export async function inspection(asset=url,direction:1|-1=1) {
     camera.up.set(0,1,0);
     const close=angle==='LeftFoot'||angle==='RightFoot';
     const hipView=angle==='hipFront'||angle==='hipRear';
-    if(hipView){
+    const tissueView=angle==='chest'||angle==='glutes';
+    if(tissueView){
+      rider.updateMatrixWorld(true);
+      const pelvis=mesh.skeleton.getBoneByName('Hips')!;
+      const center=pelvis.getWorldPosition(new THREE.Vector3());
+      const right=new THREE.Vector3(1,0,0).applyQuaternion(pelvis.getWorldQuaternion(new THREE.Quaternion()));
+      right.y=0;right.normalize();
+      const forward=right.clone().cross(camera.up);
+      if(angle==='chest')center.lerp(mesh.skeleton.getBoneByName('neck')!.getWorldPosition(new THREE.Vector3()),.84);
+      else center.y+=.09;
+      camera.position.copy(center).addScaledVector(right,angle==='chest'?-2.7:2.05)
+        .addScaledVector(forward,angle==='chest'?2.0:-3.05);
+      camera.position.y+=angle==='chest'?.65:.82;camera.lookAt(center);
+    }else if(hipView){
       rider.updateMatrixWorld(true);
       const pelvis=mesh.skeleton.getBoneByName('Hips')!.getWorldPosition(new THREE.Vector3());
       camera.position.copy(pelvis).add(new THREE.Vector3(...(angle==='hipFront'?views.bow:views.stern)));
@@ -64,7 +105,7 @@ export async function inspection(asset=url,direction:1|-1=1) {
       if(angle==='above')camera.up.set(1,0,0);
       camera.lookAt(0,center,0);
     }
-    camera.zoom=hipView?2.7:close?3.9:clip==='Replay'?.83:1;camera.updateProjectionMatrix();
+    camera.zoom=tissueView?(angle==='chest'?1.85:2.15):hipView?2.7:close?3.9:clip==='Replay'?.83:1;camera.updateProjectionMatrix();
     render.render(scene,camera);
     return raw?render.domElement:render.domElement.toDataURL('image/png').split(',')[1];
   }

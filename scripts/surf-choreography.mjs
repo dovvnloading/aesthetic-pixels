@@ -4,6 +4,8 @@ import { MathUtils } from 'three';
 import { PADDLE_OUT_SECONDS, PADDLE_CYCLE_SECONDS } from '../src/sim/surf.ts';
 
 const tau = Math.PI * 2;
+// Rounded inspiration followed by a longer exhale. Drive expansion at the ribs.
+const respiration=phase=>(Math.sin(phase*tau)-.18*Math.cos(phase*tau*2))/1.18;
 const smooth = (t,a,b) => MathUtils.smootherstep(t,a,b);
 const mix = MathUtils.lerp;
 const blendVector = (a,b,t) => a.map((v,i)=>mix(v,b[i],t));
@@ -27,15 +29,17 @@ function sequence(t, keys) {
   return keys.at(-1)[1];
 }
 
+export const seatedShift=.55;
 const sides=['Left','Right'];
 function seated(t,d) {
-  const breath=Math.sin(t*tau/7), glance=Math.sin(t*tau/7-.4);
+  const sway=Math.sin(t*tau/7), glance=Math.sin(t*tau/7-.4);
   const p={
-    seat:d===1?[1,0]:[0,1], hips:[-d*.096,.006,-.273],
+    breath:[respiration(t/3.5)],balance:[d*.38+seatedShift*sway],
+    seat:d===1?[1,0]:[0,1], hips:[-d*.096+.016*sway,0,-.273+.004*d*sway],
     // Euler angles in YXZ order, stored as [pitch,yaw,roll].
-    pelvis:[-.14,-.22*d,.025*d],
-    chest:[.075-.041*breath,.13*d*glance,-.016*breath],
-    head:[-.03-.04*breath,d*(-.17+.35*glance),.035*glance],
+    pelvis:[-.14+.018*d*sway,-.22*d+.025*sway,.025*d-.038*sway],
+    chest:[.075-.041*sway,.13*d*glance,-.038*sway],
+    head:[-.03-.04*sway,d*(-.17+.35*glance),.035*glance],
   };
   for(const side of sides) {
     const sign=side==='Left'?1:-1, near=sign===-d;
@@ -43,7 +47,7 @@ function seated(t,d) {
     p[side+'Sole']=[near?.45:-.79,sign*.09,0];
     p[side+'FreeAnkle']=[near?1:0];
     p[side+'Knee']=near?[sign*.7,.07,.78]:[sign*.22,1,.38];
-    p[side+'Hand']=near?[sign*.274,.271+.004*breath,-.080]:[sign*.118,.067,-.365];
+    p[side+'Hand']=near?[sign*.274,.271+.004*sway,-.080]:[sign*.118,.067,-.365];
     p[side+'Fingers']=near?[sign*.36,-.55,.72]:[sign*.29,-.23,-.93];
     p[side+'Elbow']=[sign*.7,-.38,-.70];
   }
@@ -78,6 +82,7 @@ function strokeTarget(t,column) {
 }
 function paddle(phase) {
   const roll=Math.sin(phase*tau), p={
+    breath:[.24*respiration(phase)],balance:[roll*.75],
     hips:[roll*.013,.110,-.04],pelvis:[1.45,0,.075*roll],
     chest:[-.15,.15*roll,.075*roll],head:[-.61,-.10*roll,-.08*roll],
   };
@@ -124,6 +129,7 @@ function kneel(d) {
 function ride(phase,rail=0) {
   const swell=Math.sin(phase*tau), follow=Math.sin(phase*tau-.65);
   const p={
+    breath:[.78*respiration(phase)],balance:[MathUtils.clamp(rail*.72+.24*follow,-1,1)],
     hips:[rail*.115+.017*follow,.629-.105*Math.abs(rail)+.044*swell,.016+.048*follow],
     pelvis:[.14+.08*Math.abs(rail)-.043*swell,-1.30+.19*rail,.11*rail],
     chest:[.10-.07*swell,.28+.37*rail,.11*rail-.042*follow],
@@ -269,7 +275,7 @@ for(const d of [1,-1]) {
     }
     return p;
   }
-  correctivePoses.push({side,sit,fold,gather,perch,stepOut,lowered,transfer:settle(.50)});
+  correctivePoses.push({side,sit,lowSeat:seated(5.25,d),highSeat:seated(1.75,d),fold,gather,perch,stepOut,lowered,transfer:settle(.50)});
   choreography.push(
     {name:'Lineup'+side,seconds:7,pose:t=>seated(t*7,d)},
     {name:'PaddleOut'+side,seconds:PADDLE_OUT_SECONDS,pose:mount},

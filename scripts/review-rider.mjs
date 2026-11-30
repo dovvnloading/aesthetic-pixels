@@ -16,7 +16,32 @@ try {
   await page.evaluate(async ([asset,direction])=>{
     window.shot=await(await import('/scripts/rider-views.ts')).inspection(asset,direction);
   },[process.env.REFERENCE_GLB?'/reference-rider.glb':undefined,process.argv.includes('--left')?-1:1]);
-  if(process.argv.includes('--motion')){
+  if(process.argv.includes('--tissue')){
+    const draw=await page.evaluateHandle(()=>{
+      const film=document.createElement('canvas');film.width=1024;film.height=350;
+      const ctx=film.getContext('2d');
+      return (clip,phase,clock,weights)=>{
+        for(const [i,view] of ['chest','glutes'].entries()){
+          ctx.drawImage(window.shot(clip,phase,view,true,weights),i*512,0,512,313);
+        }
+        ctx.fillStyle='#26353b';ctx.fillRect(0,313,1024,37);
+        ctx.fillStyle='#f4ecdc';ctx.font='17px system-ui';
+        ctx.fillText(weights?'Ribcage and pectoral weights':'Chest',12,338);
+        ctx.fillText(weights?'Left and right gluteal weights':'Pelvis',524,338);
+        if(!weights)ctx.fillText((clip==='Replay'?'Ride  ':'Lineup  ')+clock.toFixed(2)+' s',885,338);
+        return film.toDataURL('image/jpeg',.96).split(',')[1];
+      };
+    });
+    const still=await draw.evaluate(fn=>fn('Bind',0,0,true));
+    await writeFile(join(output,'weights.jpg'),Buffer.from(still,'base64'));
+    const idle=process.argv.includes('--left')?'LineupLeft':'LineupRight';
+    for(let i=0;i<=630;i++){
+      const lineup=i>=420,time=(lineup?i-420:i)/30;
+      const frame=await draw.evaluate((fn,[clip,phase,t])=>fn(clip,phase,t,false),
+        [lineup?idle:'Replay',lineup?time/7:2*i,time]);
+      await writeFile(join(output,'body-'+String(i).padStart(4,'0')+'.jpg'),Buffer.from(frame,'base64'));
+    }
+  }else if(process.argv.includes('--motion')){
     const movie=await page.evaluateHandle(()=>{
       const film=document.createElement('canvas');film.width=1080;film.height=440;
       const ctx=film.getContext('2d');
