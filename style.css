@@ -115,4 +115,11 @@ kbd{font-family:inherit;font-size:9px;letter-spacing:.02em;display:inline-flex;m
 .lineup-action{pointer-events:auto}
 @media(max-width:700px){.touch-controls:not([hidden]){display:flex}.is-playing .control-hint{display:none}.is-playing .surf-prompt{bottom:200px;max-width:calc(100% - 70px)}}
 @media(max-height:560px) and (orientation:landscape){.is-playing .surf-prompt{bottom:155px}}
+
+/* Leave the lower edge clear for device and hosting controls. */
+.ocean-dock{bottom:max(72px,calc(env(safe-area-inset-bottom) + 64px))}
+.touch-controls{bottom:max(148px,calc(env(safe-area-inset-bottom) + 140px))}
+@media(max-width:1200px){.control-hint{bottom:28px}}
+@media(pointer:coarse),(max-width:700px){.is-playing .surf-prompt{bottom:max(248px,calc(env(safe-area-inset-bottom) + 240px))}}
+@media(max-height:560px) and (orientation:landscape){.touch-controls{bottom:138px}.is-playing .surf-prompt{bottom:220px}}
 .dialog-footnote a{color:inherit;text-underline-offset:3px}

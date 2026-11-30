@@ -33,6 +33,9 @@ export class SurfLab {
   private panel: HTMLElement;
   private status: HTMLElement;
   private download: HTMLAnchorElement;
+  private portableDownload: HTMLAnchorElement;
+  private portableReader: FileReader | null = null;
+  private exportRevision = 0;
   private cancelButton: HTMLButtonElement;
   private sim: SurfSimulation | null = null;
   private direction: 1 | -1 = 1;
@@ -99,7 +102,12 @@ export class SurfLab {
     this.download.textContent = 'Download ride recording';
     this.download.hidden = true;
     Object.assign(this.download.style, { marginTop: '10px', color: '#f3d49b', textDecoration: 'underline', fontSize: '12px' });
-    this.panel.append(title, explanation, buttons, this.status, this.cancelButton, this.download);
+    this.portableDownload = document.createElement('a');
+    this.portableDownload.textContent = 'Download portable recording';
+    this.portableDownload.setAttribute('aria-label', 'Download portable recording');
+    this.portableDownload.hidden = true;
+    Object.assign(this.portableDownload.style, { display: 'none', marginTop: '6px', color: '#d4dfd0', textDecoration: 'underline', fontSize: '11px' });
+    this.panel.append(title, explanation, buttons, this.status, this.cancelButton, this.download, this.portableDownload);
     // These controls must never create a canvas drag or propagate a held pointer.
     this.panel.addEventListener('pointerdown', event => event.stopPropagation());
     this.panel.addEventListener('pointerup', event => event.stopPropagation());
@@ -242,6 +250,53 @@ export class SurfLab {
     this.download.setAttribute('aria-label', 'Download ride recording');
     this.download.title = `${side === 'right' ? 'Right' : 'Left'}-hand wave gameplay recording`;
     this.status.textContent = `Recording ready · ${side} wave · ${(blob.size / 1_048_576).toFixed(1)} MB. Download it below.`;
+    this.preparePortableExport(blob, this.download.download);
+  }
+
+  private cancelPortableExport(clearLink = false): void {
+    this.exportRevision++;
+    const reader = this.portableReader;
+    this.portableReader = null;
+    if (reader) {
+      reader.onload = null;
+      reader.onerror = null;
+      reader.onabort = null;
+      if (reader.readyState === FileReader.LOADING) reader.abort();
+    }
+    if (clearLink) {
+      this.portableDownload.removeAttribute('href');
+      this.portableDownload.hidden = true;
+      this.portableDownload.style.display = 'none';
+    }
+  }
+
+  /** A normal data-URL export for browsers that cannot transfer blob links. */
+  private preparePortableExport(blob: Blob, filename: string): void {
+    this.cancelPortableExport(true);
+    if (blob.size > 8 * 1024 * 1024 || typeof FileReader === 'undefined') return;
+    const revision = this.exportRevision;
+    const reader = new FileReader();
+    this.portableReader = reader;
+    const release = () => {
+      reader.onload = null;
+      reader.onerror = null;
+      reader.onabort = null;
+      if (this.portableReader === reader) this.portableReader = null;
+    };
+    reader.onload = () => {
+      if (!this.disposed && revision === this.exportRevision && typeof reader.result === 'string') {
+        this.portableDownload.href = reader.result;
+        this.portableDownload.download = filename;
+        this.portableDownload.hidden = false;
+        this.portableDownload.style.display = 'block';
+        this.portableDownload.title = 'The same captured canvas footage in a portable download link';
+      }
+      release();
+    };
+    reader.onerror = () => { release(); };
+    reader.onabort = () => { release(); };
+    try { reader.readAsDataURL(blob); }
+    catch { release(); }
   }
 
   cancel(announce = true): void {
@@ -249,6 +304,7 @@ export class SurfLab {
     this.running = false;
     this.sim = null;
     this.accumulator = 0;
+    this.cancelPortableExport();
     if (this.stopFrame) { cancelAnimationFrame(this.stopFrame); this.stopFrame = 0; }
     this.stopRecording(false);
     this.cancelButton.hidden = true;
@@ -260,6 +316,7 @@ export class SurfLab {
     if (this.disposed) return;
     this.cancel(false);
     this.disposed = true;
+    this.cancelPortableExport(true);
     if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);
     this.downloadUrl = null;
     this.panel.remove();

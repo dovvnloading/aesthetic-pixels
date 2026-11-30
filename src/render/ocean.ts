@@ -103,11 +103,11 @@ export function createOcean(palette: ArtPalette): THREE.Mesh<THREE.PlaneGeometry
           color = mix(color, uFoam, caustic * shallow * shallow * 0.15);
         }
         // Low, connected contour ripples replace detached sparkle triangles.
-        vec2 ribbonFlow = vec2(p.x * 0.34 + uTime * 0.018, p.y * 0.88 - uTime * 0.028);
+        vec2 ribbonFlow = vec2(p.x * 0.74 + uTime * 0.018, p.y * 1.48 - uTime * 0.028);
         ribbonFlow.x += noise(p * 0.07) * 1.2;
-        float rippleContour = 1.0 - smoothstep(0.018, 0.073, abs(noise(ribbonFlow) - 0.52));
-        float rippleClusters = smoothstep(0.40, 0.72, noise(p * 0.12 + 37.0));
-        color = mix(color, uShallow, rippleContour * rippleClusters * 0.13);
+        float rippleContour = 1.0 - smoothstep(0.012, 0.045, abs(noise(ribbonFlow) - 0.52));
+        float rippleClusters = smoothstep(0.56, 0.80, noise(p * 0.12 + 37.0));
+        color = mix(color, uShallow, rippleContour * rippleClusters * 0.045 * (0.2 + shallow * 0.8));
         vec3 n = normalize(vNormal);
         float light = clamp(dot(n, uSun), 0.0, 1.0);
         color *= 0.76 + light * 0.29;

@@ -304,7 +304,11 @@ function boot(){
  window.addEventListener('pagehide',()=>{cancelAnimationFrame(loopFrame);surfLab?.cancel(false);audio.pause(true)});
  window.addEventListener('pageshow',e=>{if(e.persisted){last=performance.now();loopFrame=requestAnimationFrame(animate)}});
  if(lab)surfLab=new SurfLab(canvas,{
-  begin:direction=>{preferences.direction=direction;enterWater(false);applyComfort();return sim},
+  begin:direction=>{
+   if(photo)leavePhoto();
+   document.body.classList.remove('is-capture');closeDialog();
+   preferences.direction=direction;enterWater(false);applyComfort();return sim;
+  },
   complete:()=>{captureFrozen=true;audio.pause(true);updateUi()},
  });
  updateUi();document.body.dataset.ready='true';loopFrame=requestAnimationFrame(animate);

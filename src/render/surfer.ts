@@ -9,6 +9,8 @@ export class SurferVisual {
   readonly group = new THREE.Group();
   readonly shadow: THREE.Mesh;
   readonly spray: THREE.InstancedMesh;
+  private boardRoot = new THREE.Group();
+  private bodyRoot = new THREE.Group();
   private torso: THREE.Mesh;
   private shorts: THREE.Mesh;
   private head: THREE.Group;
@@ -21,6 +23,10 @@ export class SurferVisual {
   private normal = new THREE.Vector3();
   private yawRotation = new THREE.Quaternion();
   private bankRotation = new THREE.Quaternion();
+  private uprightRotation = new THREE.Quaternion();
+  private inverseBodyRotation = new THREE.Quaternion();
+  private footRotation = new THREE.Quaternion();
+  private anchor = new THREE.Vector3();
   private dummy = new THREE.Object3D();
   private particleIndex = 0;
   private spawnAccumulator = 0;
@@ -29,6 +35,7 @@ export class SurferVisual {
 
   constructor() {
     this.group.name = 'Articulated surfer and longboard';
+    this.group.add(this.boardRoot,this.bodyRoot);
     const skin = new THREE.MeshStandardMaterial({ color: '#ce956c', roughness: 1, flatShading: true });
     const shirt = new THREE.MeshStandardMaterial({ color: '#263e4a', roughness: 1, flatShading: true });
     const shorts = new THREE.MeshStandardMaterial({ color: '#3b6b68', roughness: 1, flatShading: true });
@@ -42,25 +49,25 @@ export class SurferVisual {
     shape.quadraticCurveTo(-0.45,1.36,-0.5,0.65); shape.bezierCurveTo(-0.62,-0.75,-0.42,-1.85,0,-1.98);
     const boardGeometry = new THREE.ExtrudeGeometry(shape,{ depth: 0.13, bevelEnabled: true, bevelSegments: 1, bevelSize: 0.055, bevelThickness: 0.045, steps: 1, curveSegments: 8 });
     boardGeometry.rotateX(-Math.PI/2);
-    const board = new THREE.Mesh(boardGeometry,[orange,rail]); board.castShadow=true; board.receiveShadow=true; this.group.add(board);
+    const board = new THREE.Mesh(boardGeometry,[orange,rail]); board.castShadow=true; board.receiveShadow=true; this.boardRoot.add(board);
     const boardStripe = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.015,3.25),stripe);
-    boardStripe.position.set(0,0.185,0.10); this.group.add(boardStripe);
-    const railPin = new THREE.Mesh(new THREE.BoxGeometry(0.017,0.016,2.4),rail); railPin.position.set(0.32,0.186,0.0); this.group.add(railPin);
-    const deckpad = new THREE.Mesh(new THREE.BoxGeometry(0.49,0.02,0.43),rail); deckpad.position.set(0,0.187,-1.02);this.group.add(deckpad);
-    this.torso = new THREE.Mesh(new THREE.BoxGeometry(0.66,0.76,0.39),shirt); this.group.add(this.torso);
-    this.shorts = new THREE.Mesh(new THREE.BoxGeometry(0.53,0.27,0.36),shorts);this.group.add(this.shorts);
+    boardStripe.position.set(0,0.185,0.10); this.boardRoot.add(boardStripe);
+    const railPin = new THREE.Mesh(new THREE.BoxGeometry(0.017,0.016,2.4),rail); railPin.position.set(0.32,0.186,0.0); this.boardRoot.add(railPin);
+    const deckpad = new THREE.Mesh(new THREE.BoxGeometry(0.49,0.02,0.43),rail); deckpad.position.set(0,0.187,-1.02);this.boardRoot.add(deckpad);
+    this.torso = new THREE.Mesh(new THREE.BoxGeometry(0.66,0.76,0.39),shirt); this.bodyRoot.add(this.torso);
+    this.shorts = new THREE.Mesh(new THREE.BoxGeometry(0.53,0.27,0.36),shorts);this.bodyRoot.add(this.shorts);
     this.head=new THREE.Group();
     const face=new THREE.Mesh(new THREE.SphereGeometry(0.285,7,5),skin);face.scale.set(0.89,1.05,0.95);this.head.add(face);
     const hairCap=new THREE.Mesh(new THREE.SphereGeometry(0.29,7,4,0,Math.PI*2,0,Math.PI*0.64),hair);hairCap.position.y=0.065;this.head.add(hairCap);
     const nose=new THREE.Mesh(new THREE.BoxGeometry(0.085,0.09,0.09),skin);nose.position.set(0,-0.01,0.23);this.head.add(nose);
-    this.group.add(this.head);
+    this.bodyRoot.add(this.head);
     for(let i=0;i<4;i++) {
-      const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.085,1,5),skin);this.arms.push(arm);this.group.add(arm);
-      const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.10,0.12,1,5),skin);this.legs.push(leg);this.group.add(leg);
+      const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.085,1,5),skin);this.arms.push(arm);this.bodyRoot.add(arm);
+      const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.10,0.12,1,5),skin);this.legs.push(leg);this.bodyRoot.add(leg);
     }
     for(let i=0;i<2;i++) {
-      const hand=new THREE.Mesh(new THREE.IcosahedronGeometry(0.11,0),skin);this.hands.push(hand);this.group.add(hand);
-      const foot=new THREE.Mesh(new THREE.BoxGeometry(0.20,0.11,0.39),skin);this.feet.push(foot);this.group.add(foot);
+      const hand=new THREE.Mesh(new THREE.IcosahedronGeometry(0.11,0),skin);this.hands.push(hand);this.bodyRoot.add(hand);
+      const foot=new THREE.Mesh(new THREE.BoxGeometry(0.20,0.11,0.39),skin);this.feet.push(foot);this.bodyRoot.add(foot);
     }
     this.group.scale.setScalar(1.35);
     this.group.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=false;o.receiveShadow=true;}});
@@ -83,11 +90,19 @@ export class SurferVisual {
     const water=sampleWave(s.x,s.z,s.time,s.breakDirection);
     this.group.position.set(s.x,s.y,s.z);
     this.normal.set(-water.dx,1,-water.dz).normalize();
-    this.group.quaternion.setFromUnitVectors(UP,this.normal);
-    this.yawRotation.setFromAxisAngle(UP,s.yaw);this.group.quaternion.multiply(this.yawRotation);
-    this.bankRotation.setFromAxisAngle(new THREE.Vector3(0,0,1),s.bank*0.55);this.group.quaternion.multiply(this.bankRotation);
+    this.boardRoot.quaternion.setFromUnitVectors(UP,this.normal);
+    this.yawRotation.setFromAxisAngle(UP,s.yaw);this.boardRoot.quaternion.multiply(this.yawRotation);
+    this.bankRotation.setFromAxisAngle(new THREE.Vector3(0,0,1),s.bank*0.55);this.boardRoot.quaternion.multiply(this.bankRotation);
     const standing = s.mode==='ride' ? 1 : s.mode==='popup' ? Math.min(1,s.modeTime/0.82) : s.mode==='kickout' ? Math.max(0,1-s.modeTime/0.8) : 0;
     const k=standing*standing*(3-2*standing), inverse=1-k;
+    // A standing human balances against gravity; it is not rigidly attached
+    // to the board normal. On the face that normal pointed toward the camera,
+    // collapsing head, torso and knees into the same pixels in the first pass.
+    this.uprightRotation.copy(this.yawRotation);
+    this.bankRotation.setFromAxisAngle(new THREE.Vector3(0,0,1),s.bank*0.18);
+    this.uprightRotation.multiply(this.bankRotation);
+    this.bodyRoot.quaternion.copy(this.boardRoot.quaternion).slerp(this.uprightRotation,k);
+    this.inverseBodyRotation.copy(this.bodyRoot.quaternion).invert();
     const bend=0.10+Math.min(0.18,Math.abs(s.bank)*0.25);
     const sway=Math.sin(s.time*1.8)*0.025;
     this.torso.position.set(s.bank*0.15*k,0.47*inverse+(1.47-bend)*k,0.20*inverse+0.04*k);
@@ -105,10 +120,13 @@ export class SurferVisual {
       const wrist=mix([side*(0.67+stroke*0.08),0.18,0.08+stroke*0.79],[side*1.02+s.bank*0.1,1.48-bend+(side<0?0.13:0),side*0.63+0.14]);
       this.limb(this.arms[i*2],shoulder,elbow);this.limb(this.arms[i*2+1],elbow,wrist);this.hands[i].position.set(...wrist);
       const hip=mix([side*0.16,0.43,-0.28],[side*0.19,1.02-bend,-0.04]);
-      const knee=mix([side*0.17,0.29,-0.77],[side*0.40,0.64-bend*0.35,side*0.37+0.10]);
-      const ankle=mix([side*0.16,0.27,-1.22],[side*0.25,0.29,side*0.63]);
+      this.anchor.set(side*0.25,0.29,side*0.63).applyQuaternion(this.boardRoot.quaternion).applyQuaternion(this.inverseBodyRotation);
+      const knee=mix([side*0.17,0.29,-0.77],[side*0.40,0.64-bend*0.35+(this.anchor.y-.29)*.35,side*0.37+0.10]);
+      const ankle=mix([side*0.16,0.27,-1.22],[this.anchor.x,this.anchor.y,this.anchor.z]);
       this.limb(this.legs[i*2],hip,knee);this.limb(this.legs[i*2+1],knee,ankle);
-      this.feet[i].position.set(...ankle);this.feet[i].rotation.y=(side<0?0.65:0.85)*k;
+      this.feet[i].position.set(...ankle);
+      this.footRotation.setFromAxisAngle(UP,(side<0?0.65:0.85)*k);
+      this.feet[i].quaternion.copy(this.inverseBodyRotation).multiply(this.boardRoot.quaternion).multiply(this.footRotation);
     }
     this.shadow.position.set(s.x+0.32,water.height+0.028,s.z+0.16);
     this.shadow.quaternion.setFromUnitVectors(UP,this.normal).multiply(this.yawRotation);this.shadow.scale.set(0.85,1,2.6);

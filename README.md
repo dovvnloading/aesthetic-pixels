@@ -8,7 +8,7 @@ This rebuild replaces the original flat-water Canvas prototype with a Three.js w
 
 ## Play
 
-Paddle toward the incoming swell. Catch it, stand, trim across its face, and carve up and down the shoulder. When the ride ends, return to the lineup for another wave. There are no points, penalties, forced objectives, or account requirements.
+Paddle toward the incoming swell. Catch it, stand, trim across its face, and carve up and down the shoulder. When the ride ends, return to the lineup for another wave. There are no points, penalties, forced objectives, or in-game accounts. The hosted review build is private to its owner.
 
 | Control | Action |
 | --- | --- |
@@ -72,7 +72,7 @@ Deterministic browser views use query parameters, for example:
 ?lab=1
 ```
 
-`tick` freezes the fixed simulation at that tick. `study=a|b|c` compares the same scene under three daylight art directions. `clean=1` hides the interface. The development lab reports runtime state and supports reproducible ride recordings.
+`tick` freezes the fixed simulation at that tick. `study=a|b|c` compares the same scene under three daylight art directions. `clean=1` hides the interface. The development lab reports runtime state and supports reproducible ride recordings from the real canvas. Recording creates an ordinary browser download; files up to 8 MB also receive a portable data-URL link. No recording is uploaded automatically.
 
 ## Credits and license
 

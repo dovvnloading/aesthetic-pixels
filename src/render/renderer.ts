@@ -24,6 +24,9 @@ export class CoastalRenderer {
   private light: LightMode = 'day';
   private study: StudyMode = 'a';
   private angle: number = ART_DIRECTION.cameraAngleDegrees;
+  private viewAngle: number = ART_DIRECTION.cameraAngleDegrees;
+  private viewAzimuth = 0.31;
+  private viewHeight: number = ART_DIRECTION.worldHeight;
   private zoom = 1;
   private width = 1;
   private height = 1;
@@ -86,7 +89,7 @@ export class CoastalRenderer {
 
   private updateProjection() {
     const aspect=this.width/this.height;
-    const height=(aspect<0.8?59:ART_DIRECTION.worldHeight)/this.zoom;
+    const height=this.viewHeight/this.zoom;
     this.camera.left=-height*aspect/2;this.camera.right=height*aspect/2;
     this.camera.top=height/2;this.camera.bottom=-height/2;
     this.camera.updateProjectionMatrix();
@@ -112,6 +115,20 @@ export class CoastalRenderer {
     if(this.disposed)return;
     const delta=Math.min(Math.max(dt,0),0.1);
     const portrait=this.width/this.height<0.8;
+    const portraitIntro=portrait&&options.intro;
+    const smoothing=options.reducedMotion?1:1-Math.exp(-delta*2.1);
+    // The narrow welcome frame looks more along the cove. This fits a real
+    // sliver of beach above the surfer instead of cropping to open water.
+    const desiredHeight=portraitIntro?90:portrait?59:ART_DIRECTION.worldHeight;
+    const desiredAngle=portraitIntro?35:this.angle;
+    const desiredAzimuth=portraitIntro?0.82:0.31;
+    if(!this.hasRendered){this.viewHeight=desiredHeight;this.viewAngle=desiredAngle;this.viewAzimuth=desiredAzimuth;}
+    else {
+      this.viewHeight+=(desiredHeight-this.viewHeight)*smoothing;
+      this.viewAngle+=(desiredAngle-this.viewAngle)*smoothing;
+      this.viewAzimuth+=(desiredAzimuth-this.viewAzimuth)*smoothing;
+    }
+    this.updateProjection();
     this.ocean.material.uniforms.uTime.value=state.time;
     this.ocean.material.uniforms.uDirection.value=state.breakDirection;
     const simulationDelta=Number.isFinite(this.previousSimulationTime)?Math.min(0.1,Math.max(0,state.time-this.previousSimulationTime)):0;
@@ -121,13 +138,12 @@ export class CoastalRenderer {
     if(options.intro) {
       // Authored attract composition: the coast stays in the upper-left while
       // the actual rider crosses the break. Never chase it out to empty sea.
-      this.desired.set(portrait?7:-12,0,portrait?43:33);
+      this.desired.set(portrait?25:-12,0,portrait?51:33);
     } else {
       this.desired.set(state.x+(portrait?-1.5:-5)+Math.sin(state.yaw)*lookAhead,0,state.z+2+Math.cos(state.yaw)*lookAhead);
     }
-    const smoothing=options.reducedMotion?1:1-Math.exp(-delta*2.1);
     if(!this.hasRendered){this.target.copy(this.desired);this.hasRendered=true;}else this.target.lerp(this.desired,smoothing);
-    const elevation=this.angle*Math.PI/180, distance=94, azimuth=0.31;
+    const elevation=this.viewAngle*Math.PI/180, distance=94, azimuth=this.viewAzimuth;
     this.cameraOffset.set(Math.sin(azimuth)*Math.cos(elevation)*distance,Math.sin(elevation)*distance,Math.cos(azimuth)*Math.cos(elevation)*distance);
     // A stationary world grid avoids subpixel camera creep on paused photographs.
     this.camera.position.copy(this.target).add(this.cameraOffset);this.camera.lookAt(this.target);
@@ -156,7 +172,7 @@ export class CoastalRenderer {
 
   getStats() {
     const info=this.renderer.info;
-    return {frames:this.frame,drawCalls:info.render.calls,triangles:info.render.triangles,geometries:info.memory.geometries,textures:info.memory.textures,width:this.canvas.width,height:this.canvas.height,pixelScale:this.width/this.canvas.width,cameraAngle:this.angle,zoom:this.zoom,light:this.light,study:this.study};
+    return {frames:this.frame,drawCalls:info.render.calls,triangles:info.render.triangles,geometries:info.memory.geometries,textures:info.memory.textures,width:this.canvas.width,height:this.canvas.height,pixelScale:this.width/this.canvas.width,cameraAngle:this.viewAngle,zoom:this.zoom,light:this.light,study:this.study};
   }
 
   dispose() {
