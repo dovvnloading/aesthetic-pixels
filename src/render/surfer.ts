@@ -37,8 +37,8 @@ export class SurferVisual {
     this.group.name = 'Articulated surfer and longboard';
     this.group.add(this.boardRoot,this.bodyRoot);
     const skin = new THREE.MeshStandardMaterial({ color: '#ce956c', roughness: 1, flatShading: true });
-    const shirt = new THREE.MeshStandardMaterial({ color: '#263e4a', roughness: 1, flatShading: true });
-    const shorts = new THREE.MeshStandardMaterial({ color: '#3b6b68', roughness: 1, flatShading: true });
+    const shirt = new THREE.MeshStandardMaterial({ color: '#b95f4c', roughness: 1, flatShading: true });
+    const shorts = new THREE.MeshStandardMaterial({ color: '#253f4c', roughness: 1, flatShading: true });
     const hair = new THREE.MeshStandardMaterial({ color: '#3e362d', roughness: 1, flatShading: true });
     const orange = new THREE.MeshStandardMaterial({ color: '#e7ac6b', roughness: 0.75, flatShading: true });
     const rail = new THREE.MeshStandardMaterial({ color: '#f9dfab', roughness: 0.8, flatShading: true });

@@ -25,19 +25,21 @@ export class CoastalRenderer {
   private study: StudyMode = 'a';
   private angle: number = ART_DIRECTION.cameraAngleDegrees;
   private viewAngle: number = ART_DIRECTION.cameraAngleDegrees;
-  private viewAzimuth = 0.31;
+  private viewAzimuth = 0.25;
   private viewHeight: number = ART_DIRECTION.worldHeight;
   private zoom = 1;
   private width = 1;
   private height = 1;
   private frame = 0;
   private previousSimulationTime = Number.NaN;
+  private lastState:SurfState|null=null;
+  private lastOptions:RenderOptions={};
   private disposed = false;
   private hasRendered = false;
   private resizeHandler = () => this.resize();
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     this.renderer.setPixelRatio(1);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -58,7 +60,7 @@ export class CoastalRenderer {
     this.sun.shadow.camera.left=-76;this.sun.shadow.camera.right=76;this.sun.shadow.camera.top=100;this.sun.shadow.camera.bottom=-85;
     this.sun.shadow.camera.near=1;this.sun.shadow.camera.far=210;this.sun.shadow.bias=-0.0003;this.sun.shadow.normalBias=0.22;
     this.scene.add(this.sun);
-    this.fill = new THREE.HemisphereLight(PALETTES.day.ambient,'#506f63',2.0);this.scene.add(this.fill);
+    this.fill = new THREE.HemisphereLight(PALETTES.day.ambient,'#3f6052',1.25);this.scene.add(this.fill);
     this.scene.add(this.surfer.group,this.surfer.shadow,this.surfer.spray);
     this.makeBirds();
     this.resize();window.addEventListener('resize',this.resizeHandler);
@@ -98,7 +100,7 @@ export class CoastalRenderer {
   setLight(mode: LightMode) { this.light=mode;this.applyPalette(); }
   setStudy(mode: StudyMode) { this.study=mode;this.applyPalette(); }
   setZoom(value: number) { this.zoom=Math.max(0.65,Math.min(1.65,value));this.updateProjection(); }
-  setCameraAngle(degrees: number) { this.angle=Math.max(45,Math.min(78,degrees)); }
+  setCameraAngle(degrees: number) { this.angle=Math.max(30,Math.min(75,degrees)); }
 
   private applyPalette() {
     const palette:ArtPalette={...PALETTES[this.light],...(this.light==='day'?STUDIES[this.study]:{})};
@@ -106,22 +108,22 @@ export class CoastalRenderer {
     for(const [key,value] of Object.entries({uDeep:palette.deep,uWater:palette.water,uShallow:palette.shallow,uFoam:palette.foam,uSand:palette.sand})) (uniforms[key].value as THREE.Color).set(value);
     uniforms.uNight.value=this.light==='moon'?1:0;
     this.sun.color.set(palette.sun);this.sun.intensity=palette.light;
-    this.fill.color.set(palette.ambient);this.fill.intensity=this.light==='moon'?1.3:2.0;
-    this.coast.setPalette(palette);this.scene.background=new THREE.Color(palette.deep);
+    this.fill.color.set(palette.ambient);this.fill.intensity=this.light==='moon'?.9:this.light==='dusk'?1.1:1.25;
+    this.coast.setPalette(palette);this.coast.setLight(this.light);this.scene.background=new THREE.Color(palette.deep);
     this.renderer.toneMappingExposure=this.light==='moon'?0.84:1.08;
   }
 
   render(state: SurfState, dt: number, options: RenderOptions = {}) {
     if(this.disposed)return;
+    this.lastState={...state};this.lastOptions={...options};
     const delta=Math.min(Math.max(dt,0),0.1);
     const portrait=this.width/this.height<0.8;
-    const portraitIntro=portrait&&options.intro;
     const smoothing=options.reducedMotion?1:1-Math.exp(-delta*2.1);
-    // The narrow welcome frame looks more along the cove. This fits a real
-    // sliver of beach above the surfer instead of cropping to open water.
-    const desiredHeight=portraitIntro?90:portrait?59:ART_DIRECTION.worldHeight;
-    const desiredAngle=portraitIntro?35:this.angle;
-    const desiredAzimuth=portraitIntro?0.82:0.31;
+    // The playable island is the hero: a low view into the settlement with
+    // the rider in the foreground. The narrow view looks along the shoreline.
+    const desiredHeight=portrait?76:ART_DIRECTION.worldHeight;
+    const desiredAngle=this.angle;
+    const desiredAzimuth=portrait?0.65:0.25;
     if(!this.hasRendered){this.viewHeight=desiredHeight;this.viewAngle=desiredAngle;this.viewAzimuth=desiredAzimuth;}
     else {
       this.viewHeight+=(desiredHeight-this.viewHeight)*smoothing;
@@ -134,14 +136,8 @@ export class CoastalRenderer {
     const simulationDelta=Number.isFinite(this.previousSimulationTime)?Math.min(0.1,Math.max(0,state.time-this.previousSimulationTime)):0;
     this.surfer.update(state,simulationDelta);
     this.previousSimulationTime=state.time;
-    const lookAhead=options.reducedMotion?0:Math.min(5,Math.hypot(state.vx,state.vz)*0.4);
-    if(options.intro) {
-      // Authored attract composition: the coast stays in the upper-left while
-      // the actual rider crosses the break. Never chase it out to empty sea.
-      this.desired.set(portrait?25:-12,0,portrait?51:33);
-    } else {
-      this.desired.set(state.x+(portrait?-1.5:-5)+Math.sin(state.yaw)*lookAhead,0,state.z+2+Math.cos(state.yaw)*lookAhead);
-    }
+    const cameraX=portrait?Math.max(state.x*.55-21.5,state.x-22):Math.max(-27,Math.min(4,state.x*.55-17.5));
+    this.desired.set(cameraX,0,state.z-12);
     if(!this.hasRendered){this.target.copy(this.desired);this.hasRendered=true;}else this.target.lerp(this.desired,smoothing);
     const elevation=this.viewAngle*Math.PI/180, distance=94, azimuth=this.viewAzimuth;
     this.cameraOffset.set(Math.sin(azimuth)*Math.cos(elevation)*distance,Math.sin(elevation)*distance,Math.cos(azimuth)*Math.cos(elevation)*distance);
@@ -160,6 +156,8 @@ export class CoastalRenderer {
   }
 
   capture(): string {
+    // Render and read in one synchronous turn; no persistent back buffer cost.
+    if(this.lastState)this.render(this.lastState,0,this.lastOptions);
     const photograph=document.createElement('canvas');
     const scale=Math.max(1,Math.round(this.width/this.canvas.width));
     photograph.width=this.canvas.width*scale;photograph.height=this.canvas.height*scale;
@@ -179,6 +177,6 @@ export class CoastalRenderer {
     if(this.disposed)return;this.disposed=true;window.removeEventListener('resize',this.resizeHandler);
     const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();
     this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}});
-    geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.sun.shadow.map?.dispose();this.renderer.dispose();
+    geometries.forEach(g=>g.dispose());materials.forEach(m=>{(m as THREE.MeshStandardMaterial).map?.dispose();m.dispose();});this.sun.shadow.map?.dispose();this.renderer.dispose();
   }
 }

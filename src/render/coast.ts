@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ART_DIRECTION, type ArtPalette } from './art-direction.ts';
+import { ART_DIRECTION, type ArtPalette, type LightMode } from './art-direction.ts';
+import { createSettlement } from './settlement.ts';
 
 type PaletteKey = 'sand' | 'stone' | 'grass' | 'leaf';
 let seed = 719;
@@ -9,7 +10,7 @@ function random() { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (
 export function createCoast(palette: ArtPalette) {
   seed = ART_DIRECTION.seed;
   const group = new THREE.Group();
-  group.name = 'Authored sandstone point and sheltered cove';
+  group.name = 'Sunwashed surf island and beach settlement';
   const materials: THREE.MeshStandardMaterial[] = [];
   const material = (key: PaletteKey, shade = 1) => {
     const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(palette[key]).multiplyScalar(shade), roughness: 1, metalness: 0, flatShading: true });
@@ -25,8 +26,6 @@ export function createCoast(palette: ArtPalette) {
   const leaf = [material('leaf', 0.83), material('leaf'), material('grass', 0.88), material('grass', 1.06)];
   const wood = new THREE.MeshStandardMaterial({ color: '#927454', roughness: 1, flatShading: true });
   const woodDark = new THREE.MeshStandardMaterial({ color: '#655b41', roughness: 1, flatShading: true });
-  const coral = new THREE.MeshStandardMaterial({ color: '#ce7551', roughness: 1, flatShading: true });
-  const cream = new THREE.MeshStandardMaterial({ color: '#faf0c9', roughness: 1, flatShading: true });
 
   function addMesh(geometry: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) {
     const mesh = new THREE.Mesh(geometry, m);
@@ -51,7 +50,9 @@ export function createCoast(palette: ArtPalette) {
   }
 
   slab(ART_DIRECTION.coast, 0.6, -3.2, sand, sandSide);
-  const ridge: [number, number][] = [[-85,-100],[-34,-100],[-36,-62],[-38,-51],[-33,-41],[-29,-32],[-28,-25],[-34,-18],[-41,-10],[-43,1],[-42,11],[-41,16],[-47,24],[-58,29],[-73,24],[-85,10]];
+  const ridge: [number, number][] = ART_DIRECTION.coast.map(([x,z])=>[-43+(x+43)*.82,-3+(z+3)*.87]);
+  // A broad sand cove holds the chairs, parasol and jetty below the hut.
+  ridge[9]=[-35,3];ridge[10]=[-37,14];ridge[11]=[-39,20];
   slab(ridge, 2.4, 0.62, grass[0], stone[1]);
   function contains(x:number,z:number,points:readonly [number,number][]) {
     let inside=false;
@@ -79,13 +80,17 @@ export function createCoast(palette: ArtPalette) {
   function groundHeight(x:number,z:number) {
     if(!contains(x,z,ridge))return 0.62;
     const edge=Math.min(1,edgeDistance(x,z)/5);
-    return 2.4+edge*(0.45+noise(x*.055,z*.055)*2.6+noise(x*.13,z*.13)*0.8);
+    const north=4.7*Math.exp(-(((x+49)/10)**2)-(((z+29)/16)**2));
+    const south=3.7*Math.exp(-(((x+48)/10)**2)-(((z-22)/13)**2));
+    const hill=2.4+edge*(.7+north+south+noise(x*.13,z*.13)*.65);
+    const foundation=1-Math.max(0,Math.min(1,(Math.hypot((x+39)*.85,z+10)-5)/5));
+    return hill*(1-foundation)+3.15*foundation;
   }
   // A low, eroded hill field replaces the flat green plate. Broad color
   // patches describe sandy meadow, lush hollows and exposed dry shoulders.
   const landPositions:number[]=[],landColors:number[]=[];
   const groundMaterial=material('grass',1.04);groundMaterial.vertexColors=true;
-  const cell=1.7;
+  const cell=1.1;
   function landVertex(x:number,z:number) {
     landPositions.push(x,groundHeight(x,z)+0.015,z);
     const patch=noise(x*.22,z*.22), broad=noise(x*.067+8,z*.067);
@@ -93,7 +98,7 @@ export function createCoast(palette: ArtPalette) {
     const dry=Math.max(0,(broad-.54)*1.6);
     landColors.push(shade*(1+dry*.12),shade*(1-dry*.02),shade*(1-dry*.27));
   }
-  for(let x=-86;x<-26;x+=cell)for(let z=-102;z<31;z+=cell) {
+  for(let x=-64;x<-22;x+=cell)for(let z=-54;z<42;z+=cell) {
     const corners:[[number,number],[number,number],[number,number],[number,number]]=[[x,z],[x+cell,z],[x+cell,z+cell],[x,z+cell]];
     if(corners.every(([a,b])=>contains(a,b,ridge))) {
       for(const i of [0,2,1,0,3,2])landVertex(...corners[i]);
@@ -118,7 +123,7 @@ export function createCoast(palette: ArtPalette) {
       ],3));geo.computeVertexNormals();addMesh(geo,stone[(i+j)%stone.length]);
     }
   }
-  const trailCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-58,0,-70),new THREE.Vector3(-50,0,-48),new THREE.Vector3(-44,0,-31),new THREE.Vector3(-44,0,-18),new THREE.Vector3(-48,0,-1),new THREE.Vector3(-49,0,14),new THREE.Vector3(-53,0,24)]);
+  const trailCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-48,0,-42),new THREE.Vector3(-46,0,-29),new THREE.Vector3(-44,0,-21),new THREE.Vector3(-45,0,-7),new THREE.Vector3(-44,0,5),new THREE.Vector3(-45,0,17),new THREE.Vector3(-43,0,27)]);
   const trailPositions:number[]=[];
   for(let i=0;i<80;i++) {
     const points:THREE.Vector3[]=[];
@@ -166,6 +171,7 @@ export function createCoast(palette: ArtPalette) {
     return geometry;
   }
   function palm(x: number, z: number, height: number, landHeight: number, bend: number) {
+    if(!contains(x,z,ART_DIRECTION.coast)||(x>-47&&x<-32&&z>-16&&z<0))return;
     landHeight=groundHeight(x,z);
     const azimuth = random() * Math.PI * 2;
     const bx = Math.cos(azimuth) * bend, bz = Math.sin(azimuth) * bend;
@@ -191,12 +197,24 @@ export function createCoast(palette: ArtPalette) {
     [-33,-48,7.5,2.4,1.3],[-38,-58,8.5,2.4,1.9],[-48,-50,9.3,4,2.0],[-58,-43,9.4,4,2.8],
     [-67,-29,9.8,4,2.0],[-67,9,8.9,4,1.7],[-71,-6,10.3,4,1.8],
   ]) palm(x,z,h,land,bend);
+  for(const [x,z,h,b] of [[-49,-36,8.8,2.2],[-43,-40,7.5,1.7],[-47,26,8.2,2.1],[-39,28,7.1,1.7],[-36,15,6.8,2.5]])palm(x,z,h,groundHeight(x,z),b);
+
+  // Lower broadleaf canopies give the grove a different shape below the palms.
+  for(const [x,z,size] of [[-51,-23,2],[-45,-34,1.8],[-52,-3,2.2],[-47,9,1.8],[-49,24,2],[-40,28,1.7]]){
+    const base=groundHeight(x,z);
+    addMesh(new THREE.CylinderGeometry(.22,.34,size*1.7,5),wood,x,base+size*.85,z);
+    for(let i=0;i<7;i++){
+      const a=i*Math.PI*2/7,r=size*(.35+random()*.38);
+      const canopy=addMesh(new THREE.DodecahedronGeometry(1,0),leaf[i%leaf.length],x+Math.cos(a)*r,base+size*(1.5+random()*.35),z+Math.sin(a)*r);
+      canopy.scale.set(size*.84,size*.61,size*.78);canopy.rotation.y=a;
+    }
+  }
 
   // Grove islands leave meadow, paths and sandy clearings between them.
-  for(const [cx,cz,spread] of [[-40,-29,6],[-52,12,7],[-61,-30,9],[-46,-58,7],[-65,-7,9],[-56,23,5]]) {
+  for(const [cx,cz,spread] of [[-49,-32,7],[-49,-18,5],[-52,-2,5],[-48,18,8],[-42,29,4]]) {
     for(let i=0;i<22;i++) {
       const a=random()*Math.PI*2,r=Math.sqrt(random())*spread,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;
-      if(!contains(x,z,ridge))continue;
+      if(!contains(x,z,ridge)||Math.hypot(x+39,z+10)<7||(x>-49&&x<-43&&z>-7&&z<1))continue;
       const shrub=addMesh(new THREE.IcosahedronGeometry(1,i%4===0?1:0),leaf[i%leaf.length],x,groundHeight(x,z)+.5,z);
       const size=.65+random()*1.65;shrub.scale.set(size,.55+random()*.8,size*(.8+random()*.35));shrub.rotation.y=random()*Math.PI;
     }
@@ -204,7 +222,7 @@ export function createCoast(palette: ArtPalette) {
   // Fine dune grass silhouettes, clustered around the meadow margins.
   for(let i=0;i<170;i++) {
     const x=-30-random()*39,z=-58+random()*85;
-    if(!contains(x,z,ridge)||noise(x*.12,z*.12)<.43)continue;
+    if(!contains(x,z,ridge)||noise(x*.12,z*.12)<.43||Math.hypot(x+39,z+10)<7||(x>-49&&x<-43&&z>-7&&z<1))continue;
     const y=groundHeight(x,z),vertices:number[]=[];
     for(let blade=0;blade<5;blade++) {
       const a=random()*Math.PI*2,h=.28+random()*.48,w=.08+random()*.06;
@@ -222,33 +240,28 @@ export function createCoast(palette: ArtPalette) {
     const poolShape=new THREE.Shape(outline.map(([a,b])=>new THREE.Vector2(x+(a-x)*.61,-(z+(b-z)*.57))));
     const poolGeo=new THREE.ShapeGeometry(poolShape);poolGeo.rotateX(-Math.PI/2);addMesh(poolGeo,poolMaterial,0,1.045,0);
   }
-  // Small beach shelter: hand-stitched coral and ivory parasol, two quiet towels.
-  const umbrellaX=-36.7, umbrellaZ=-4.5;
-  addMesh(new THREE.CylinderGeometry(0.075,0.1,3.1,6),wood,umbrellaX,2.14,umbrellaZ);
-  for(let i=0;i<12;i++) {
-    const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
-    const geo=new THREE.BufferGeometry();
-    geo.setAttribute('position',new THREE.Float32BufferAttribute([0,3.85,0,Math.cos(a)*2.2,3.0,Math.sin(a)*2.2,Math.cos(b)*2.2,3.0,Math.sin(b)*2.2],3)); geo.computeVertexNormals();
-    const m=i%2?cream:coral; m.side=THREE.DoubleSide;
-    addMesh(geo,m,umbrellaX,0,umbrellaZ);
-  }
-  const towel=addMesh(new THREE.BoxGeometry(1.2,0.045,2.2),cream,-35.4,0.64,-1.8); towel.rotation.y=-0.4;
-  const towel2=addMesh(new THREE.BoxGeometry(1.1,0.05,2.0),coral,-38.0,0.64,-1.8); towel2.rotation.y=-0.25;
-  const log=addMesh(new THREE.CylinderGeometry(0.22,0.3,3.8,7),woodDark,-34.8,0.85,4.3); log.rotation.set(0,0.5,Math.PI/2);
+  const settlement=createSettlement(groundHeight);
+  group.add(settlement.group);
 
   // Consolidate static vegetation and terrain into a small, bounded draw set.
   group.updateMatrixWorld(true);
   const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  for (const child of [...group.children]) {
-    if (!(child instanceof THREE.Mesh) || Array.isArray(child.material)) continue;
+  const sourceMeshes:THREE.Mesh[]=[],originals=new Set<THREE.BufferGeometry>();
+  group.traverse(o=>{if(o instanceof THREE.Mesh)sourceMeshes.push(o);});
+  for (const child of sourceMeshes) {
+    if (Array.isArray(child.material)) continue;
+    const m=child.material as THREE.MeshStandardMaterial;
     let geo = child.geometry.clone().applyMatrix4(child.matrixWorld);
     if (geo.index) { const old = geo; geo = geo.toNonIndexed(); old.dispose(); }
-    if (geo.hasAttribute('uv')) geo.deleteAttribute('uv');
+    if (!m.map&&geo.hasAttribute('uv')) geo.deleteAttribute('uv');
+    if (m.map&&!geo.hasAttribute('uv')) geo.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(geo.getAttribute('position').count*2),2));
+    if (!m.vertexColors&&geo.hasAttribute('color'))geo.deleteAttribute('color');
     if (!geo.hasAttribute('normal')) geo.computeVertexNormals();
     const list = batches.get(child.material) ?? [];
     list.push(geo); batches.set(child.material,list);
-    child.geometry.dispose(); group.remove(child);
+    originals.add(child.geometry);child.removeFromParent();
   }
+  originals.forEach(g=>g.dispose());
   for(const [m,geos] of batches) {
     const geo=mergeGeometries(geos,false);
     if (geo) { const mesh=new THREE.Mesh(geo,m); mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh); }
@@ -256,6 +269,7 @@ export function createCoast(palette: ArtPalette) {
   }
   return {
     group,
+    setLight(mode:LightMode){settlement.setLight(mode);},
     setPalette(next: ArtPalette) {
       for(const m of materials) m.color.set(next[m.userData.paletteKey as PaletteKey]).multiplyScalar(m.userData.shade as number);
     },

@@ -80,10 +80,10 @@ export function createOcean(palette: ArtPalette): THREE.Mesh<THREE.PlaneGeometry
         vec2 p = vWorld.xz;
         vec4 wave = waveInfo(p, uTime, uDirection);
         float coast = 200.0;
-        for (int i = 0; i < 16; i++) coast = min(coast, segmentDistance(p, uCoast[i], uCoast[i+1]));
+        for (int i = 0; i < 17; i++) coast = min(coast, segmentDistance(p, uCoast[i], uCoast[(i+1)%17]));
         float reef = fbm(p * 0.055 + vec2(8.0, 3.0));
         float shelves = exp(-pow((p.x + 24.0 + sin(p.y * 0.065) * 5.0) / 16.0, 2.0));
-        float shallow = exp(-coast * 0.047) * 0.89 + shelves * 0.12;
+        float shallow = exp(-coast * 0.085) * 0.91 + shelves * 0.10;
         vec3 color = mix(uDeep, uWater, clamp(shallow * 1.1 + 0.18, 0.0, 1.0));
         color = mix(color, uShallow, smoothstep(0.16, 0.94, shallow) * (0.7 + reef * 0.3));
         color *= 0.95 + reef * 0.10;

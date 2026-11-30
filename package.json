@@ -13,6 +13,8 @@
     "replay": "node --experimental-strip-types scripts/replay.ts"
   },
   "dependencies": {
+    "@fontsource/fredoka": "5.3.0",
+    "@fontsource/nunito": "5.3.0",
     "three": "0.180.0"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 # AFTERTIDE
 
-A quiet, playable pixel-3D surfing escape. An authored tropical point break, a moving reef swell, and a little room to breathe.
+A small surfing game around a handcrafted island. Open it and you're already on the water.
 
 **[Play AFTERTIDE](https://aftertide-coastal-surf.lagging.chatgpt.site)** · [Rebuild branch](https://github.com/dovvnloading/aesthetic-pixels/tree/feat/aftertide-cozy-rebuild)
 
@@ -8,7 +8,7 @@ This rebuild replaces the original flat-water Canvas prototype with a Three.js w
 
 ## Play
 
-Paddle toward the incoming swell. Catch it, stand, trim across its face, and carve up and down the shoulder. When the ride ends, return to the lineup for another wave. There are no points, penalties, forced objectives, or in-game accounts. The hosted review build is private to its owner.
+Hold **Space** to paddle toward the incoming swell. Your surfer catches it and stands up; steer along the face and carve between the crest and trough. Press **R** for the next wave. **Drift** follows the swell automatically. The hosted review build is private to its owner.
 
 | Control | Action |
 | --- | --- |
@@ -25,7 +25,7 @@ Paddle toward the incoming swell. Catch it, stand, trim across its face, and car
 
 On a touch screen, use the steering and Paddle buttons, or drag the ocean horizontally to steer and vertically to trim. **Drift** follows the swell and returns gently after each ride. Gamepads support the left stick, primary button to paddle, and secondary button to exit; physical gamepad testing is not yet recorded.
 
-The light selector offers Sunwashed, Golden hush, and Moonwater. Photo mode freezes the simulation, hides the interface, and saves the actual rendered scene as a PNG. Audio starts only after a user interaction. Comfort settings are saved locally and recover safely from unavailable or corrupt browser storage.
+The game menu offers Daylight, Sunset, and Moonlight. Photo mode freezes the simulation, hides the interface, and saves the actual rendered scene as a PNG. Audio starts only after a user interaction. Comfort settings are saved locally and recover safely from unavailable or corrupt browser storage.
 
 ## Develop
 
@@ -66,9 +66,10 @@ The default experience contains one replayable authored break with mirrored surf
 Deterministic browser views use query parameters, for example:
 
 ```text
-?tick=420&study=a&light=day
-?tick=480&start=1&camera=55&zoom=1.2
+?tick=0&study=a&light=day
+?tick=480&camera=38&zoom=1
 ?tick=420&clean=1&light=moon
+?shore=1
 ?lab=1
 ```
 
@@ -76,6 +77,6 @@ Deterministic browser views use query parameters, for example:
 
 ## Credits and license
 
-All world geometry, surfer animation, shaders, interface iconography, and procedural audio in the rebuild were authored for AFTERTIDE. No stock art, external music, or image mockups are used as gameplay. Three.js, Vite, TypeScript, and their dependencies retain their respective licenses.
+World geometry, surfer animation, shaders, interface iconography, and procedural audio were authored for AFTERTIDE. Fredoka and Nunito are bundled through Fontsource under their SIL Open Font Licenses. Three.js, Vite, TypeScript, and their dependencies retain their respective licenses. No stock illustrations or image mockups are used as gameplay.
 
 AFTERTIDE is licensed under [AGPL-3.0](LICENSE). The settings panel links to the complete source.

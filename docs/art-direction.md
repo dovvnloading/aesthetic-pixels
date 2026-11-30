@@ -1,44 +1,28 @@
-# AFTERTIDE — visual direction
+# AFTERTIDE — game presentation
 
-## Chosen direction
+## Direction
 
-**Sunwashed coastal diorama (study A).** A luminous teal ocean, mint shallows, cream foam and warm sandstone. Restrained coral accents belong to the board and beach objects. Original meshes, shader fields, and SVG marks make one visual family.
+A small, handcrafted surf island. The default view is the playable world: a sculpted coastline, warm timber buildings, clustered vegetation, shallow reefs and an approaching swell. The surfer and wave must read clearly in the foreground while the beach remains part of the composition.
 
-The three studies were rendered in the running game at fixed simulation tick 420, with the same scene, 57-degree camera, default zoom, and 1786×854 browser viewport. They are checked into `docs/qa/captures/`.
+The previous editorial title screen has been replaced. The opening camera is the gameplay camera; a compact shore menu is available only when the player chooses to rest.
 
-| Study | Actual capture | Review |
-| --- | --- | --- |
-| A — luminous tropical | `study-a-before.jpg` | Selected: strongest water/foam hierarchy and the clearest invitation into the scene. |
-| B — deep jade/indigo | `study-b-before.jpg` | More somber; the deep sea dominated the calm coastal atmosphere. |
-| C — soft coastal light | `study-c-before.jpg` | Sand warmed pleasantly, but the ocean lost contrast and read as a muted field. |
+## World
 
-These are internal art decisions, not user approval or invented quality scores. Dusk and moonlight are adaptations of the selected look, not mixed styles.
+- A lower orthographic camera reveals the height of sandstone terraces, roofs, vegetation and the wave face.
+- A surf hut, awning, board racks and timber jetty form one coherent beach settlement.
+- Foliage is grouped into distinct canopies and groves, with a path and beach furnishings establishing scale.
+- Deep water is quieter than the mint shallows. Reef channels, moving foam and the crest provide structure without evenly distributed visual noise.
+- The board follows the exact sampled wave surface. The body balances against gravity, with feet anchored to the deck and knees accommodating its angle.
+- World pixels use an integer render scale. UI text remains at native resolution.
 
-## Palette
+## Interface
 
-| Role | Sunwashed |
-| --- | --- |
-| Deep water | `#14677a` |
-| Coastal water | `#289c9c` |
-| Shallows | `#83d2b5` |
-| Foam | `#f5f2cd` |
-| Sand | `#e7d5a1` |
-| Stone | `#aa946b` |
-| Grass | `#75976a` |
-| Leaves | `#3f765b` |
+The everyday HUD has three controls: Drift, Sound and Menu. Lighting, photo mode, settings and the surf guide live in the game menu. Status text describes the actual surf state; one contextual prompt supplies the relevant input.
 
-Versioned palette, coast outline, pixel density, seed and camera defaults live in `src/render/art-direction.ts`.
-
-## Construction rules
-
-- The water is a displaced world surface. Foam uses the same moving crest, phase, and breaking field as the surfer.
-- The smooth shoulder, steeper face, breaking pocket, and dissolved foam have distinct value ranges.
-- Shallow detail follows the reef and coast. Ocean highlights form coherent clusters rather than equally distributed sparkles.
-- The shoreline is authored as an asymmetric headland. Plants, rock shelves, and beach details form clusters.
-- A dark rider silhouette, skin, board, contact shadow, and localized spray must remain individually readable.
-- Pixels belong to the world raster. Interface text stays at native display resolution. No bloom, blur, or heavy grading hides the underlying geometry.
-- The opening view stays composed; play follows the surfer with modest look-ahead. Portrait screens keep the rider clear of the title and touch controls.
+Fredoka provides the compact game title and headings; Nunito provides readable labels. Warm paper surfaces, teal/olive ink, simple drawn icons and shallow physical button shadows form one consistent set. There is no oversized promotional hero or decorative marketing footer.
 
 ## Provenance
 
-The coast, palms, shrubs, rocks, surfer, longboard, birds, wave shader, typography layout, SVG icons, and synthesized audio were authored for this rebuild. There are no stock illustrations, external audio tracks, or generated still images masquerading as gameplay. Review images are actual browser captures. Video evidence, when available, is captured directly from the running WebGL canvas.
+Geometry, animation, shaders, SVG icons and procedural audio are authored for this project. Fredoka and Nunito are bundled via Fontsource, with their SIL Open Font License notices in `public/fonts/`. The original AGPL project remains preserved in `prototype/`.
+
+Earlier images in `docs/qa/captures/` document the previous visual iteration. They are historical comparisons, not approval of the current direction.

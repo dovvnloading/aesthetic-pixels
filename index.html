@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#244e51" />
-  <meta name="description" content="A little ocean escape. Paddle into a sunwashed cove, catch a gentle swell, and find your own flow. No hurry. Just the tide." />
-  <title>AFTERTIDE — A little ocean escape</title>
+  <meta name="description" content="Aftertide is a quiet surfing game. Paddle out, catch a wave, and explore Sunwashed Cove." />
+  <title>Aftertide — Sunwashed Cove</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 </head>
 <body>
@@ -34,120 +34,104 @@
   <div class="sea-vignette" aria-hidden="true"></div>
 
   <header class="site-header hud">
-    <a id="home" class="brand" href="#" aria-label="Aftertide — return to shore">
-      <svg class="brand-wave" aria-hidden="true"><use href="#i-wave" /></svg>
-      <span class="brand-word">AFTERTIDE<span class="brand-byline">A LITTLE OCEAN ESCAPE</span></span>
-    </a>
-    <div class="place-mark">
-      <span class="place-name"><span class="place-dot" aria-hidden="true"></span>SUNWASHED COVE</span>
-      <span class="place-light"><span class="fine-line" aria-hidden="true"></span><span id="light-label">THE SUNWASHED HOURS</span></span>
-    </div>
+    <a id="home" class="brand" href="#" aria-label="Aftertide game menu"><span class="brand-stamp"><svg aria-hidden="true"><use href="#i-wave" /></svg></span><span class="brand-word">Aftertide<span class="brand-byline">Sunwashed Cove</span></span></a>
+    <span class="place-mark"><span class="weather-dot" aria-hidden="true"></span><span id="light-label">Daylight</span></span>
   </header>
 
-  <main id="intro" class="intro hud" aria-labelledby="intro-title">
-    <p class="eyebrow intro-eyebrow"><span aria-hidden="true"></span>NO HURRY. JUST THE TIDE.</p>
-    <h1 id="intro-title"><span class="intro-first-line">Find your</span><em>flow.</em></h1>
-    <p class="intro-copy">A board, a gentle swell, and nowhere<br class="desktop-break" /> you need to be.</p>
-    <div class="intro-actions">
-      <button id="start" class="primary-button" type="button" disabled><span>Enter the water</span><svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
-      <button id="watch" class="text-button" type="button">Or, just drift<span aria-hidden="true">↗</span></button>
-    </div>
-    <p class="intro-footnote">A small escape. Entirely at your own pace.</p>
+  <main id="intro" class="intro hud" hidden aria-labelledby="intro-title">
+    <div class="shore-heading"><svg aria-hidden="true"><use href="#i-board" /></svg><span>At the shore</span></div>
+    <h1 id="intro-title">Sunwashed Cove</h1><p class="intro-copy">Paddle out and catch a wave.<br />There's always another swell.</p>
+    <div class="intro-actions"><button id="start" class="primary-button" type="button" disabled>Go surfing<svg aria-hidden="true"><use href="#i-play" /></svg></button><button id="watch" class="secondary-button" type="button"><svg aria-hidden="true"><use href="#i-drift" /></svg>Drift mode</button></div>
+    <p class="intro-footnote"><kbd>Space</kbd> paddle <span>·</span> <kbd>A</kbd><kbd>D</kbd> steer</p>
   </main>
 
-  <section id="play-heading" class="play-heading hud" hidden aria-label="Current session">
-    <p id="session-eyebrow" class="eyebrow">SETTLE INTO THE WATER</p>
-    <h2 id="state-label">Take your time.</h2>
-  </section>
+  <section id="play-heading" class="play-heading hud" hidden aria-label="Current surfing state"><span class="state-marker" aria-hidden="true"></span><div><p id="session-eyebrow">Right-hand break</p><h2 id="state-label">In the lineup</h2></div></section>
   <p id="ride-note" class="ride-note hud" hidden aria-live="polite"></p>
 
   <div id="surf-prompt" class="surf-prompt hud" hidden>
-    <span class="prompt-dot" aria-hidden="true"></span>
+    <svg aria-hidden="true"><use href="#i-wave" /></svg>
     <p id="prompt-text">Hold Space to paddle into the next swell.</p>
   </div>
 
-  <footer class="site-footer hud">
-    <div class="footer-place"><span class="footer-index">01</span><span class="footer-divider" aria-hidden="true"></span><div><p>SOMEWHERE, BY THE SEA</p><span id="footer-subtitle">Let the little things drift away.</span></div></div>
-    <p id="control-hint" class="control-hint" hidden><kbd>A</kbd><kbd>D</kbd><span>steer</span><span class="hint-dot" aria-hidden="true">·</span><kbd>SPACE</kbd><span>paddle</span></p>
-  </footer>
+  <footer class="site-footer hud"><span id="footer-subtitle" class="sr-only"></span><p id="control-hint" class="control-hint" hidden><span><kbd>A</kbd><kbd>D</kbd> steer</span><span><kbd>Space</kbd> paddle</span><span><kbd>E</kbd> leave wave</span></p></footer>
 
-  <nav class="ocean-dock hud" aria-label="Ocean controls">
-    <button id="drift" class="dock-button" type="button" aria-label="Relaxed drift mode" aria-pressed="false" title="Just drift"><svg aria-hidden="true"><use href="#i-drift" /></svg><span class="dock-tooltip">Just drift</span></button>
-    <button id="sound" class="dock-button" type="button" aria-label="Turn sound on" aria-pressed="false" title="Ocean sounds · M"><svg aria-hidden="true"><use id="sound-icon" href="#i-muted" /></svg><span class="dock-tooltip">Ocean sounds</span></button>
-    <button id="light" class="dock-button" type="button" aria-label="Choose the light" aria-haspopup="dialog" aria-controls="light-dialog" title="Choose the light"><svg aria-hidden="true"><use id="light-icon" href="#i-sun" /></svg><span class="dock-tooltip">The light</span></button>
-    <button id="photo" class="dock-button" type="button" aria-label="Open photo mode" title="Keep a moment · P"><svg aria-hidden="true"><use href="#i-photo" /></svg><span class="dock-tooltip">Keep a moment</span></button>
-    <span class="dock-divider" aria-hidden="true"></span>
-    <button id="settings" class="dock-button" type="button" aria-label="Open settings" aria-haspopup="dialog" aria-controls="settings-dialog" title="Make yourself at home"><svg aria-hidden="true"><use href="#i-settings" /></svg><span class="dock-tooltip">Your kind of quiet</span></button>
-    <button id="help" class="dock-button" type="button" aria-label="How to surf" aria-haspopup="dialog" aria-controls="help-dialog" title="A little guidance"><svg aria-hidden="true"><use href="#i-help" /></svg><span class="dock-tooltip">A little guidance</span></button>
-    <button id="pause" class="dock-button" type="button" aria-label="Pause surfing" aria-haspopup="dialog" aria-controls="pause-dialog" title="Take a breath · Esc" hidden><svg aria-hidden="true"><use href="#i-pause" /></svg><span class="dock-tooltip">Take a breath</span></button>
+  <nav class="ocean-dock hud" aria-label="Game controls">
+    <button id="drift" class="dock-button" type="button" aria-label="Turn on drift mode" aria-pressed="false" title="Automatic surfing"><svg aria-hidden="true"><use href="#i-drift" /></svg><span>Drift</span></button>
+    <button id="sound" class="dock-button" type="button" aria-label="Turn sound on" aria-pressed="false" title="Sound · M"><svg aria-hidden="true"><use id="sound-icon" href="#i-muted" /></svg><span>Sound</span></button>
+    <button id="pause" class="dock-button" type="button" aria-label="Open game menu" aria-haspopup="dialog" aria-controls="pause-dialog" title="Menu · Esc"><svg aria-hidden="true"><use href="#i-pause" /></svg><span>Menu</span></button>
   </nav>
 
   <div id="touch-controls" class="touch-controls hud" hidden aria-label="Touch surfing controls">
-    <div class="touch-steer"><button id="touch-left" type="button" aria-label="Steer left"><svg aria-hidden="true"><use href="#i-left" /></svg></button><button id="touch-right" type="button" aria-label="Steer right"><svg aria-hidden="true"><use href="#i-right" /></svg></button><span>STEER</span></div>
-    <div class="touch-action"><button id="touch-exit" class="touch-exit" type="button" aria-label="Leave the wave"><svg aria-hidden="true"><use href="#i-exit" /></svg><span>LEAVE WAVE</span></button><button id="touch-paddle" class="touch-paddle" type="button" aria-label="Hold to paddle"><svg aria-hidden="true"><use href="#i-board" /></svg><span>PADDLE</span></button></div>
+    <div class="touch-steer"><button id="touch-left" type="button" aria-label="Steer left"><svg aria-hidden="true"><use href="#i-left" /></svg></button><button id="touch-right" type="button" aria-label="Steer right"><svg aria-hidden="true"><use href="#i-right" /></svg></button><span>Steer</span></div>
+    <div class="touch-action"><button id="touch-exit" class="touch-exit" type="button" aria-label="Leave the wave"><svg aria-hidden="true"><use href="#i-exit" /></svg><span>Leave wave</span></button><button id="touch-paddle" class="touch-paddle" type="button" aria-label="Hold to paddle"><svg aria-hidden="true"><use href="#i-board" /></svg><span>Paddle</span></button></div>
   </div>
 
-  <div class="photo-frame" aria-hidden="true"><span></span><span></span><span></span><span></span><p>A LITTLE MOMENT, JUST FOR YOU.</p></div>
+  <div class="photo-frame" aria-hidden="true"><span></span><span></span><span></span><span></span><p>Photo mode</p></div>
   <section id="photo-panel" class="photo-panel" hidden aria-label="Photo controls">
-    <label for="photo-zoom">FRAME YOUR MOMENT<input id="photo-zoom" type="range" min="0.7" max="1.5" step="0.05" value="1" aria-label="Photo zoom" /></label>
-    <button id="save-photo" class="primary-button" type="button"><svg aria-hidden="true"><use href="#i-download" /></svg><span>Save a postcard</span></button>
+    <label for="photo-zoom">Zoom<input id="photo-zoom" type="range" min="0.7" max="1.5" step="0.05" value="1" aria-label="Photo zoom" /></label>
+    <button id="save-photo" class="primary-button" type="button"><svg aria-hidden="true"><use href="#i-download" /></svg><span>Save image</span></button>
     <button id="close-photo" class="photo-close" type="button" aria-label="Leave photo mode"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
   </section>
 
   <dialog id="pause-dialog" class="ocean-dialog pause-dialog" aria-labelledby="pause-title">
     <button class="dialog-close" type="button" data-close aria-label="Close pause menu"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
-    <p class="eyebrow dialog-eyebrow">A MOMENT TO YOURSELF</p>
-    <h2 id="pause-title">Let the world<br /><em>wait.</em></h2>
-    <p class="dialog-copy">The waves will still be here.</p>
-    <div class="session-details"><div><strong id="session-time">0:00</strong><span>TIME BY THE SEA</span></div><div><strong id="session-waves">0</strong><span>WAVES ENJOYED</span></div></div>
-    <button id="resume" class="primary-button dark-button full-width" type="button"><span>Back to the water</span><svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
-    <div class="pause-secondary"><button id="return-lineup" class="plain-button" type="button">Return to the lineup</button><button id="return-shore" class="plain-button" type="button">Sit on the shore</button></div>
+    <p class="menu-kicker">Sunwashed Cove</p>
+    <h2 id="pause-title">Game paused</h2>
+    <div class="menu-tools" aria-label="Game options">
+      <button id="light" class="dock-button" type="button" aria-label="Time of day" aria-haspopup="dialog" aria-controls="light-dialog"><svg aria-hidden="true"><use id="light-icon" href="#i-sun" /></svg><span>Light</span></button>
+      <button id="photo" class="dock-button" type="button" aria-label="Photo mode" title="Photo · P"><svg aria-hidden="true"><use href="#i-photo" /></svg><span>Photo</span></button>
+      <button id="settings" class="dock-button" type="button" aria-label="Game settings" aria-haspopup="dialog" aria-controls="settings-dialog"><svg aria-hidden="true"><use href="#i-settings" /></svg><span>Settings</span></button>
+      <button id="help" class="dock-button" type="button" aria-label="How to surf" aria-haspopup="dialog" aria-controls="help-dialog"><svg aria-hidden="true"><use href="#i-help" /></svg><span>Controls</span></button>
+    </div>
+    <div class="session-details"><div><strong id="session-time">0:00</strong><span>Time surfing</span></div><div><strong id="session-waves">0</strong><span>Waves caught</span></div></div>
+    <button id="resume" class="primary-button dark-button full-width" type="button"><span>Resume surfing</span><svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
+    <div class="pause-secondary"><button id="return-lineup" class="plain-button" type="button">Paddle back out</button><button id="return-shore" class="plain-button" type="button">Sit on the shore</button></div>
   </dialog>
 
   <dialog id="settings-dialog" class="ocean-dialog settings-dialog" aria-labelledby="settings-title">
     <button class="dialog-close" type="button" data-close aria-label="Close settings"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
-    <p class="eyebrow dialog-eyebrow">MAKE YOURSELF AT HOME</p>
-    <h2 id="settings-title">Your kind of<br /><em>quiet.</em></h2>
+    <p class="menu-kicker">Aftertide</p>
+    <h2 id="settings-title">Game settings</h2>
     <div class="settings-list">
-      <div class="volume-row"><label for="volume"><span>Ocean sounds</span><small>Just a little, or all around you.</small></label><div class="volume-control"><svg aria-hidden="true"><use href="#i-muted" /></svg><input id="volume" type="range" min="0" max="100" step="1" value="55" aria-label="Sound volume" /><svg aria-hidden="true"><use href="#i-sound" /></svg></div></div>
-      <label class="setting-row" for="assist"><span><strong>A gentle helping hand</strong><small>Catch the swell a little more easily.</small></span><input id="assist" type="checkbox" checked /><span class="switch" aria-hidden="true"></span></label>
-      <label class="setting-row" for="reduced-motion"><span><strong>A steadier view</strong><small>Less camera motion, the same lovely sea.</small></span><input id="reduced-motion" type="checkbox" /><span class="switch" aria-hidden="true"></span></label>
-      <label class="setting-row" for="show-hints"><span><strong>A little guidance</strong><small>Quiet reminders while you find your feet.</small></span><input id="show-hints" type="checkbox" checked /><span class="switch" aria-hidden="true"></span></label>
-      <div class="direction-setting"><span class="setting-title">Which way shall we go?</span><div class="direction-options" role="group" aria-label="Wave direction"><button type="button" data-direction="1" aria-pressed="true">Right-hand wave <span aria-hidden="true">↗</span></button><button type="button" data-direction="-1" aria-pressed="false"><span aria-hidden="true">↖</span> Left-hand wave</button></div></div>
+      <div class="volume-row"><label for="volume"><span>Sound volume</span></label><div class="volume-control"><svg aria-hidden="true"><use href="#i-muted" /></svg><input id="volume" type="range" min="0" max="100" step="1" value="55" aria-label="Sound volume" /><svg aria-hidden="true"><use href="#i-sound" /></svg></div></div>
+      <label class="setting-row" for="assist"><span><strong>Easy catches</strong><small>A wider window to catch the swell.</small></span><input id="assist" type="checkbox" checked /><span class="switch" aria-hidden="true"></span></label>
+      <label class="setting-row" for="reduced-motion"><span><strong>Steady camera</strong><small>Reduce camera movement.</small></span><input id="reduced-motion" type="checkbox" /><span class="switch" aria-hidden="true"></span></label>
+      <label class="setting-row" for="show-hints"><span><strong>Control hints</strong><small>Show useful surfing reminders.</small></span><input id="show-hints" type="checkbox" checked /><span class="switch" aria-hidden="true"></span></label>
+      <div class="direction-setting"><span class="setting-title">Wave direction</span><div class="direction-options" role="group" aria-label="Wave direction"><button type="button" data-direction="1" aria-pressed="true">Right-hand <span aria-hidden="true">↗</span></button><button type="button" data-direction="-1" aria-pressed="false"><span aria-hidden="true">↖</span> Left-hand</button></div></div>
     </div>
-    <p class="dialog-footnote">Your preferences stay with you on this browser.<br /><a href="https://github.com/dovvnloading/aesthetic-pixels/tree/feat/aftertide-cozy-rebuild" target="_blank" rel="noopener noreferrer">Source &amp; credits · AGPL-3.0</a></p>
+    <p class="dialog-footnote">Settings are saved on this browser.<br /><a href="https://github.com/dovvnloading/aesthetic-pixels/tree/feat/aftertide-cozy-rebuild" target="_blank" rel="noopener noreferrer">Source &amp; credits · AGPL-3.0</a></p>
   </dialog>
 
   <dialog id="help-dialog" class="ocean-dialog help-dialog" aria-labelledby="help-title">
     <button class="dialog-close" type="button" data-close aria-label="Close surfing guide"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
-    <p class="eyebrow dialog-eyebrow">THERE'S NO WRONG WAY TO UNWIND</p>
-    <h2 id="help-title">Go with<br /><em>the swell.</em></h2>
-    <p class="dialog-copy">Paddle as a wave rolls toward you. When it lifts your board, find a line along its face.</p>
+    <p class="menu-kicker">Getting started</p>
+    <h2 id="help-title">How to surf</h2>
+    <p class="dialog-copy">Paddle into an approaching swell. When it catches your board, steer along the wave's face.</p>
     <dl class="key-guide">
-      <div><dt><kbd>SPACE</kbd><span>or</span><kbd>W</kbd></dt><dd>Paddle into a swell</dd></div>
+      <div><dt><kbd>SPACE</kbd><span>or</span><kbd>W</kbd></dt><dd>Paddle</dd></div>
       <div><dt><kbd>A</kbd><kbd>D</kbd><span>or</span><kbd>←</kbd><kbd>→</kbd></dt><dd>Steer &amp; carve</dd></div>
-      <div><dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Climb &amp; drop on the face</dd></div>
-      <div><dt><kbd>E</kbd></dt><dd>Gently leave the wave</dd></div>
+      <div><dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Climb &amp; drop</dd></div>
+      <div><dt><kbd>E</kbd></dt><dd>Leave the wave</dd></div>
       <div><dt><kbd>ESC</kbd><kbd>P</kbd><kbd>M</kbd></dt><dd>Pause · Photo · Sound</dd></div>
     </dl>
-    <div class="guide-note"><svg aria-hidden="true"><use href="#i-drift" /></svg><p>Rather watch the world go by? Turn on <strong>Just drift</strong> and let the tide take you.</p></div>
-    <p class="dialog-footnote">On touchscreens, drag to steer and hold Paddle.<br />Miss a wave? Another is already on its way.</p>
+    <div class="guide-note"><svg aria-hidden="true"><use href="#i-drift" /></svg><p><strong>Drift mode</strong> catches waves and steers for you.</p></div>
+    <p class="dialog-footnote">Touch: drag to steer and hold the Paddle button.</p>
   </dialog>
 
   <dialog id="light-dialog" class="ocean-dialog light-dialog" aria-labelledby="light-title">
     <button class="dialog-close" type="button" data-close aria-label="Close lighting choices"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
-    <p class="eyebrow dialog-eyebrow">A DIFFERENT KIND OF LOVELY</p>
-    <h2 id="light-title">Chase<br /><em>the light.</em></h2>
+    <p class="menu-kicker">Sunwashed Cove</p>
+    <h2 id="light-title">Time of day</h2>
     <div class="light-options" role="group" aria-label="Ocean lighting">
-      <button class="light-option" type="button" data-light="day" aria-pressed="true"><span class="light-swatch swatch-day" aria-hidden="true"><span></span></span><span class="light-option-copy"><strong>Sunwashed</strong><small>Salt on your skin. Sun on the sea.</small></span><span class="option-check" aria-hidden="true">✓</span></button>
-      <button class="light-option" type="button" data-light="dusk" aria-pressed="false"><span class="light-swatch swatch-dusk" aria-hidden="true"><span></span></span><span class="light-option-copy"><strong>Golden hush</strong><small>One more wave before the stars.</small></span><span class="option-check" aria-hidden="true">✓</span></button>
-      <button class="light-option" type="button" data-light="moon" aria-pressed="false"><span class="light-swatch swatch-moon" aria-hidden="true"><span></span></span><span class="light-option-copy"><strong>Moonwater</strong><small>A quiet silver, all to yourself.</small></span><span class="option-check" aria-hidden="true">✓</span></button>
+      <button class="light-option" type="button" data-light="day" aria-pressed="true"><span class="light-swatch swatch-day" aria-hidden="true"><span></span></span><span class="light-option-copy"><strong>Daylight</strong><small>Clear turquoise water</small></span><span class="option-check" aria-hidden="true">✓</span></button>
+      <button class="light-option" type="button" data-light="dusk" aria-pressed="false"><span class="light-swatch swatch-dusk" aria-hidden="true"><span></span></span><span class="light-option-copy"><strong>Sunset</strong><small>Warm evening light</small></span><span class="option-check" aria-hidden="true">✓</span></button>
+      <button class="light-option" type="button" data-light="moon" aria-pressed="false"><span class="light-swatch swatch-moon" aria-hidden="true"><span></span></span><span class="light-option-copy"><strong>Moonlight</strong><small>Soft silver surf</small></span><span class="option-check" aria-hidden="true">✓</span></button>
     </div>
   </dialog>
 
   <div id="toast" class="toast" role="status" hidden></div>
   <section id="gpu-fallback" class="gpu-fallback" hidden aria-labelledby="fallback-title">
-    <svg aria-hidden="true"><use href="#i-wave" /></svg><p class="eyebrow">A LITTLE PAUSE</p><h2 id="fallback-title">The ocean needs<br /><em>a moment.</em></h2><p>Your browser couldn't open the water. Try reloading, or use a browser with graphics acceleration enabled.</p><button id="retry" class="primary-button dark-button" type="button">Try again<svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
+    <svg aria-hidden="true"><use href="#i-wave" /></svg><p class="eyebrow">Graphics unavailable</p><h2 id="fallback-title">Unable to open the ocean</h2><p>Try reloading, or enable graphics acceleration in your browser.</p><button id="retry" class="primary-button dark-button" type="button">Try again<svg aria-hidden="true"><use href="#i-arrow" /></svg></button>
   </section>
   <output id="lab-output" class="lab-output" hidden></output>
   <noscript><div class="noscript-note">Aftertide needs JavaScript to bring the ocean to life. Enable it in your browser and reload this page.</div></noscript>
