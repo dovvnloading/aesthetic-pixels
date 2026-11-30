@@ -27,7 +27,7 @@
     <symbol id="i-exit" viewBox="0 0 24 24"><path d="M4 19c4 0 5-3 8-3s5 3 8 3M12 12V3m-4 4 4-4 4 4" /></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" /></symbol>
   </svg>
-<canvas id="sea" tabindex="0" aria-label="Plover Point surf break. Hold Space to paddle and use A and D to steer."></canvas>
+<canvas id="sea" tabindex="0" aria-label="Plover Point surf break. Press Space to paddle, A and D to carve, and W and S to climb or drop."></canvas>
 <div class="sea-vignette" aria-hidden="true"></div>
 <header class="site-header hud">
   <a id="home" href="#" class="brand" aria-label="Aftertide game menu"><svg class="brand-mark" viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="22.5"/><path d="M5 29c5-1 9-9 15-9 4 0 6 2 7 5-5-3-9 2-6 5 4 5 14 2 21-2M8 34c6-2 8-7 10-8-3 9 8 14 20 9M12 39c6-1 8-3 9-4m-6 6c5-1 7-2 9-3"/><circle cx="32" cy="16" r="4" fill="currentColor" stroke="none"/><path d="m10 23 5-4m5-4 2-2"/></svg><span>Aftertide</span></a>
@@ -53,19 +53,19 @@
   <h2 id="state-label">In the lineup</h2><p id="footer-subtitle"></p>
 </section>
 <p id="ride-note" class="ride-note hud" hidden role="status"></p>
-<div id="surf-prompt" class="surf-prompt hud" hidden><svg aria-hidden="true"><use href="#i-wave"/></svg><p id="prompt-text"></p></div>
+  <div id="surf-prompt" class="surf-prompt hud" hidden><svg aria-hidden="true"><use href="#i-wave"/></svg><p id="prompt-text"></p><span id="rail-meter" class="rail-meter" aria-hidden="true" hidden><i></i></span><button id="lineup-action" class="lineup-action" hidden>Paddle</button></div>
 <button id="swell-report" class="report hud" aria-haspopup="dialog" aria-label="Open live swell report">
   <span class="report-head"><span class="status-light"></span>Swell report <span class="report-arrow">↗</span></span>
   <canvas width="390" height="73" id="swell-chart" aria-hidden="true"></canvas>
   <span class="report-data"><span><b>2.8</b> m <small>Swell</small></span><i></i><span><b>15</b> s <small>Period</small></span></span>
 </button>
 <footer class="site-footer hud">
-  <div class="control-hint" id="control-hint"><span class="key-hint"><kbd>A</kbd><kbd>D</kbd><span>Steer</span></span><span class="key-hint"><kbd>Space</kbd><span>Paddle</span></span><span class="key-hint"><kbd>E</kbd><span>Kick out</span></span></div>
+    <div class="control-hint" id="control-hint"><span class="key-hint"><kbd>A</kbd><kbd>D</kbd><span>Carve</span></span><span class="key-hint" id="paddle-hint"><kbd>Space</kbd><span>Paddle</span></span><span class="key-hint" id="trim-hint" hidden><kbd>W</kbd><kbd>S</kbd><span>Climb / drop</span></span><span class="key-hint" id="exit-hint" hidden><kbd>E</kbd><span>Kick out</span></span></div>
   <nav aria-label="Surf tools"><button id="drift" class="playing-only" aria-pressed="false"><svg aria-hidden="true"><use href="#i-drift"/></svg> Drift</button><button id="help" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-help"/></svg><span>Controls</span></button><button id="photo" title="Photo mode · P"><svg aria-hidden="true"><use href="#i-photo"/></svg><span>Photo mode</span></button></nav>
 </footer>
 <div id="touch-controls" class="touch-controls hud" hidden aria-label="Touch surfing controls">
     <div class="touch-steer"><button id="touch-left" type="button" aria-label="Steer left"><svg aria-hidden="true"><use href="#i-left" /></svg></button><button id="touch-right" type="button" aria-label="Steer right"><svg aria-hidden="true"><use href="#i-right" /></svg></button><span>Steer</span></div>
-    <div class="touch-action"><button id="touch-exit" class="touch-exit" type="button" aria-label="Leave the wave"><svg aria-hidden="true"><use href="#i-exit" /></svg><span>Leave wave</span></button><button id="touch-paddle" class="touch-paddle" type="button" aria-label="Hold to paddle"><svg aria-hidden="true"><use href="#i-board" /></svg><span>Paddle</span></button></div>
+    <div class="touch-action"><button id="touch-exit" class="touch-exit" type="button" aria-label="Leave the wave"><svg aria-hidden="true"><use href="#i-exit" /></svg><span>Leave wave</span></button><button id="touch-climb" type="button" aria-label="Climb the face" hidden><svg aria-hidden="true" class="climb-arrow"><use href="#i-right" /></svg><span>Climb</span></button><button id="touch-paddle" class="touch-paddle" type="button" aria-label="Paddle"><svg aria-hidden="true"><use id="touch-action-icon" href="#i-board" /></svg><span>Paddle</span></button></div>
   </div>
 
   <div class="photo-frame" aria-hidden="true"><span></span><span></span><span></span><span></span><p>Photo mode</p></div>
@@ -103,16 +103,16 @@
     <button class="dialog-close" type="button" data-close aria-label="Close surfing guide"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
     <p class="menu-kicker">Getting started</p>
     <h2 id="help-title">How to surf</h2>
-    <p class="dialog-copy">Paddle into an approaching swell. When it catches your board, steer along the wave's face.</p>
+    <p class="dialog-copy">Tap Paddle to take the next swell. Hold a turn to carve an arc, then release to keep your line. Turn back toward the foam for a cutback.</p>
     <dl class="key-guide">
-      <div><dt><kbd>SPACE</kbd><span>or</span><kbd>W</kbd></dt><dd>Paddle</dd></div>
+      <div><dt><kbd>SPACE</kbd></dt><dd>Paddle, rest, or take the next wave</dd></div>
       <div><dt><kbd>A</kbd><kbd>D</kbd><span>or</span><kbd>←</kbd><kbd>→</kbd></dt><dd>Steer &amp; carve</dd></div>
       <div><dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Climb &amp; drop</dd></div>
       <div><dt><kbd>E</kbd></dt><dd>Leave the wave</dd></div>
       <div><dt><kbd>ESC</kbd><kbd>P</kbd><kbd>M</kbd></dt><dd>Pause · Photo · Sound</dd></div>
     </dl>
     <div class="guide-note"><svg aria-hidden="true"><use href="#i-drift" /></svg><p><strong>Drift mode</strong> catches waves and steers for you.</p></div>
-    <p class="dialog-footnote">On touchscreens, hold Paddle and drag across the water to steer.</p>
+    <p class="dialog-footnote">On touchscreens, tap Paddle. Use the arrows or drag across the water to steer. On a controller, press A to paddle, use the left stick to carve and trim, and press B to kick out.</p>
   </dialog>
 
   <dialog id="light-dialog" class="ocean-dialog light-dialog" aria-labelledby="light-title">

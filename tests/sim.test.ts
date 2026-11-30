@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SurfSimulation, type SurfInput } from '../src/sim/surf.ts';
-import { WAVE, sampleWave, crestPosition } from '../src/sim/waves.ts';
+import { REEF, WAVE, sampleWave, crestPosition } from '../src/sim/waves.ts';
 
 import { hullContactSampler } from '../scripts/hull-contact.ts';
 
@@ -89,7 +89,13 @@ test('rail input changes wave-relative line, banks the board, and trades height 
   assert.ok(high.state.face < trim.state.face - 1.5);
   assert.ok(low.state.face > trim.state.face + 1.5);
   assert.ok(high.state.y > low.state.y + 1.5);
-  assert.ok(high.state.bank < -0.3 && low.state.bank > 0.3);
+  const bankOnFace = ({state:s}: SurfSimulation) => {
+    const surface = sampleWave(s.x,s.z,s.time,s.breakDirection);
+    return s.bank - Math.atan(surface.dx*Math.cos(s.yaw) - surface.dz*Math.sin(s.yaw));
+  };
+  assert.ok(high.state.railAngle < -.4 && low.state.railAngle > .4);
+  assert.ok(bankOnFace(high) < -.25 && bankOnFace(low) > .25);
+  assert.ok(high.state.bank < 0 && low.state.bank > 0);
   assert.ok(high.state.spray > 0.2 && low.state.spray > 0.2);
   assert.ok(Math.hypot(high.state.vx, high.state.vz) < Math.hypot(trim.state.vx, trim.state.vz));
 });
@@ -116,6 +122,22 @@ test('kick-out stores one completed ride and settles into floating', () => {
   assert.ok(sim.events.some(event => event.to === 'recovery'));
 });
 
+test('both breaks allow a full cutback, a released line and a return carve', () => {
+  for (const direction of [1,-1] as const) {
+    const sim = riding(direction);
+    advance(sim,2,{...idle,steer:-direction});
+    assert.ok(direction*sim.state.vx < -2.5);
+    advance(sim,.55);
+    const heading = sim.state.yaw, x=sim.state.x;
+    advance(sim,.45);
+    assert.ok(Math.abs(sim.state.yaw-heading)<.12 && Math.abs(sim.state.railAngle)<.02);
+    assert.ok(direction*(sim.state.x-x) < -1 && direction*sim.state.vx < -2);
+    advance(sim,2,{...idle,steer:direction});
+    assert.ok(direction*sim.state.vx > 2);
+    assert.equal(sim.state.mode,'ride');
+  }
+});
+
 test('leaving the wave face loses planing energy and recovers gently', () => {
   const sim = riding();
   sim.state.z += 18;
@@ -130,7 +152,7 @@ test('falling behind the shoulder and climbing into the broken lip causes gentle
   const sim = new SurfSimulation();
   advance(sim, 4.5, paddling);
   advance(sim, 3.5, { ...idle, steer: -1 });
-  advance(sim, 3, { ...idle, steer: 1, trim: -1 });
+  advance(sim, 3.7, { ...idle, steer: 1, trim: -1 });
   assert.equal(sim.state.mode, 'recovery');
   assert.ok(!sim.events.some(event => event.to === 'kickout'));
   assert.equal(sim.state.atBoundary, false);
@@ -216,31 +238,56 @@ test('mirrored breaks mirror catch, travel, banking, and surface shape', () => {
   assert.deepEqual(right.events, left.events);
 });
 
-test('assistance still waits for a moving wave and performs the same catch sequence', () => {
+test('easy catches waits for paddle input and leaves the rails to the player', () => {
   const sim = new SurfSimulation();
-  advance(sim, 1, { ...idle, assist: true });
-  assert.ok(!sim.events.some(event => event.to === 'catch'));
   advance(sim, 6, { ...idle, assist: true });
+  assert.equal(sim.state.mode,'float');
+  assert.deepEqual(sim.events,[]);
+  for(let i=0;i<17*60 && sim.state.mode!=='ride';i++)sim.step({...paddling,assist:true});
   assert.equal(sim.state.mode, 'ride');
   assert.ok(sim.events.some(event => event.to === 'popup'));
+  const a=riding(), b=riding();
+  advance(a,2,{...idle,steer:-.85,assist:true});
+  advance(b,2,{...idle,steer:-.85});
+  assert.deepEqual(a.state,b.state);
+});
+
+test('a late paddler can catch within the next set on either break',()=>{
+  for(const direction of [1,-1] as const) for(const assist of [false,true]) {
+    for(const delay of [0,2,4,6,8,10,12,14]) for(const angle of [0,.45,1,-1]) {
+      const sim=new SurfSimulation(direction);
+      advance(sim,delay);
+      for(let i=0;i<18*60 && sim.state.mode!=='ride';i++)sim.step({...paddling,steer:direction*angle,assist});
+      assert.equal(sim.state.mode,'ride',JSON.stringify({direction,assist,delay,angle}));
+      assert.ok(sim.events.find(event=>event.to==='catch')!.time-delay < 16);
+    }
+  }
 });
 
 test('a bounded long session stays finite and returns from the edge without a recovery loop', () => {
-  const sim = new SurfSimulation();
-  advance(sim, 20, paddling);
-  assert.equal(sim.state.atBoundary, true);
-  advance(sim, 300);
-  assert.equal(sim.state.mode, 'float');
-  assert.ok(sim.events.filter(event => event.to === 'recovery').length <= 2);
-  assert.ok(sim.state.x >= -25 && sim.state.x <= 35 && sim.state.z <= 59);
-  for (const value of Object.values(sim.state)) if (typeof value === 'number') assert.ok(Number.isFinite(value));
-  assert.ok(sim.events.length <= 64);
-  const best = sim.state.bestRide;
-  sim.reset(-1);
-  assert.equal(sim.state.breakDirection, -1);
-  assert.equal(sim.state.mode, 'float');
-  assert.equal(sim.state.bestRide, best);
-  assert.equal(sim.state.atBoundary, false);
+  for(const direction of [1,-1] as const){
+    const sim = new SurfSimulation(direction);
+    advance(sim, 20, paddling);
+    assert.equal(sim.state.mode,'ride');
+    assert.ok(sim.state.rideDistance>95);
+    advance(sim, 50, paddling);
+    assert.equal(sim.state.atBoundary, true);
+    assert.equal(sim.state.awaitingNextWave,true);
+    assert.equal(sim.state.rides,1);
+    advance(sim, 300);
+    assert.equal(sim.state.mode, 'float');
+    assert.ok(sim.events.filter(event => event.to === 'recovery').length <= 2);
+    const downLine=sim.state.x*direction;
+    assert.ok(downLine>=-32 && downLine<=REEF.shoulderEnd && sim.state.z<=REEF.insideEnd && sim.state.z>=REEF.outside);
+    for (const value of Object.values(sim.state)) if (typeof value === 'number') assert.ok(Number.isFinite(value));
+    assert.ok(sim.events.length <= 64);
+    const best = sim.state.bestRide;
+    sim.reset(-1);
+    assert.equal(sim.state.breakDirection, -1);
+    assert.equal(sim.state.mode, 'float');
+    assert.equal(sim.state.bestRide, best);
+    assert.equal(sim.state.atBoundary, false);
+  }
 });
 
 test('extreme and invalid inputs cannot destabilize the clock or speed', () => {

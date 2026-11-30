@@ -2,6 +2,15 @@ import * as THREE from 'three';
 import { NEAR_WATER_STEP, WAVE_GLSL } from '../sim/waves.ts';
 import type { Paintings } from './paint.ts';
 
+export const coastMaskGLSL = /* glsl */ `
+float coastEdge(float u) {
+  return .449 + smoothstep(.48,.81,u)*.048 + smoothstep(.78,.92,u)*.045;
+}
+float seaCoverage(vec2 uv) {
+  float shore=coastEdge(uv.x);
+  return smoothstep(shore+.008,shore+.080,uv.y);
+}`;
+
 const frameGLSL = /* glsl */ `
 uniform sampler2D coastA, coastB;
 uniform float lightMix;
@@ -78,6 +87,7 @@ export function createWater(art: Paintings) {
       }`,
     fragmentShader: `
       ${frameGLSL}
+      ${coastMaskGLSL}
       uniform sampler2D foamMap, surfaceMap;
       uniform vec2 viewport;
       uniform float time, direction, study;
@@ -93,8 +103,8 @@ export function createWater(art: Paintings) {
         vec2 viewUV=artwork(raster);
         vec2 flatUV=artwork(screen);
         vec2 p=world.xz;
-        float coast=.449 + smoothstep(.48,.81,flatUV.x)*.048 + smoothstep(.78,.92,flatUV.x)*.045;
-        float sea=smoothstep(coast+.008,coast+.080,flatUV.y);
+        float coast=coastEdge(flatUV.x);
+        float sea=seaCoverage(flatUV);
         // Only the offshore surface is displaced. Keep the exact shape of the shore.
         if(sea < .001) discard;
         float focus=smoothstep(.46,.79,flatUV.y);
@@ -105,7 +115,11 @@ export function createWater(art: Paintings) {
                         sin(p.x*.52-p.y*.38+time*.58));
         vec2 uv=mix(viewUV,flatUV,.18)+focus*(drift*vec2(.0017,.0033)+(broad.gb-.5)*.014);
         uv.y += sin(p.y*.17-time*.68)*.006*focus;
-        uv.y=clamp(uv.y,coast+.018,.987);
+        // A raised face projects over the sky. Sample farther down the
+        // painted water there so one shoreline texel cannot stripe the lip.
+        float raised=1.-smoothstep(coast+.018,coast+.080,uv.y);
+        uv.y=mix(uv.y,clamp(flatUV.y,coast+.058,.975),raised);
+        uv.y=min(uv.y,.987);
         vec3 color=paint(uv);
         vec2 flow=p*vec2(.052,.088)+vec2(time*.016,-time*.062);
         flow+=vec2(broad.g,broad.b)*.14;

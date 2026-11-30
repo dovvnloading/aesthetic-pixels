@@ -92,6 +92,13 @@ body.is-playing .report { bottom:100px }
 .surf-prompt { bottom:96px; display:flex; align-items:center; gap:9px; padding:9px 14px; max-width:35vw; text-align:center }
 .surf-prompt svg { width:17px; height:17px; color:var(--accent) }
 .lineup-action { color:#153f43;background:var(--accent);border-radius:20px;white-space:nowrap;padding:7px 12px;font-weight:600 }
+.rail-meter { width:42px;height:8px;position:relative;flex:none;background:linear-gradient(90deg,transparent,rgba(255,246,216,.47),transparent) center/100% 1px no-repeat }
+.rail-meter::before {content:"";position:absolute;left:50%;height:6px;top:1px;border-left:1px solid #fff4d980}
+.rail-meter i {position:absolute;left:calc(50% + var(--turn,0)*18px);top:2px;width:5px;height:5px;border-radius:50%;background:var(--accent);transform:translateX(-50%)}
+@media(min-width:901px) and (pointer:fine) and (min-height:540px){.is-playing .surf-prompt{bottom:72px}}
+.surf-prompt.action-only {padding:3px}
+.surf-prompt.action-only > :not(button) {display:none}
+.climb-arrow { transform:rotate(-90deg) }.drop-control svg { transform:rotate(90deg) }
 .ride-note,.toast { top:94px; padding:10px 18px; width:max-content; max-width:88vw; text-align:center; z-index:6 }
 .toast { top:144px }
 .touch-controls { position:absolute; bottom:75px; left:17px;right:17px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none }
@@ -136,7 +143,8 @@ body.is-playing .report { bottom:100px }
   :root {--margin:22px}.site-header {top:13px}.brand-mark {width:33px;height:33px}.brand>span {font-size:30px}
   .intro {bottom:65px}.intro h1 {font-size:58px;margin:5px 0}.intro-actions {margin-top:10px}.intro-copy {font-size:12px}
   .report {bottom:67px;width:150px;padding:10px}.site-footer {bottom:7px;padding-top:5px}
-  .play-heading {top:69px;bottom:auto}.play-heading h2 {font-size:25px}.surf-prompt {bottom:55px}
+  .play-heading {top:69px;bottom:auto;text-shadow:0 1px 4px #123442,0 1px 12px #163c45}.play-heading h2 {font-size:25px}.surf-prompt {bottom:55px}
+  body.is-playing .sea-vignette {background:radial-gradient(ellipse at 0% 14%,#0f343faa,transparent 37%),linear-gradient(0deg,#06212abc,transparent 34%)}
   .touch-controls {bottom:52px}.is-playing .report {display:none}.touch-controls~.toast {top:70px}
 }
 @media(prefers-reduced-motion:reduce) { *,*::after,*::before { transition-duration:0s!important } }

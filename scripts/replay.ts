@@ -18,7 +18,7 @@ const round = (value: number) => Number(value.toFixed(6));
 function inputAt(tick: number, direction: 1 | -1, whitewater: boolean): SurfInput {
   if (!whitewater || tick < 270) return replayInput(tick, direction);
   if (tick < 480) return { ...idle, steer: -direction };
-  if (tick < 660) return { ...idle, steer: direction, trim: -1 };
+  if (tick < 700) return { ...idle, steer: direction, trim: -1 };
   return idle;
 }
 
@@ -85,7 +85,7 @@ function run(name: string, direction: 1 | -1, whitewater = false) {
   if (!outcome.caughtMovingWave || !outcome.completedPopup || !outcome.recoveredToFloat || outcome.reachedBoundary
     || outcome.maxSpeed > 8.5 || highestKeelGap > .004 || outcome.commandedKickout === whitewater
     || (!whitewater && (railInputReversals !== 2 || frames[389].face < frames[479].face + 2))) {
-    throw new Error(`Replay did not complete its required sequence: ${name}`);
+    throw new Error(`Replay did not complete its required sequence: ${name} ${JSON.stringify(outcome)}`);
   }
   return { name, direction, controls, events, outcome, samples, frames };
 }
@@ -102,7 +102,7 @@ for (let i = 0; i < right.frames.length; i++) {
 if (mirrorError > 1e-9) throw new Error(`Mirrored replay differs by ${mirrorError} metres.`);
 
 const sourceHashes = Object.fromEntries(['src/sim/surf.ts','src/sim/hull.ts','src/sim/board-shape.ts','src/sim/waves.ts','src/render/longboard.ts','src/qa/replay-input.ts','scripts/hull-contact.ts','scripts/replay.ts'].map(path => [
-  path, createHash('sha256').update(readFileSync(resolve(root, path))).digest('hex'),
+  path, createHash('sha256').update(readFileSync(resolve(root, path),'utf8').replace(/\r\n/g,'\n')).digest('hex'),
 ]));
 const artifact = {
   schemaVersion: 2,

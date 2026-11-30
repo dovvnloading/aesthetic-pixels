@@ -10,6 +10,8 @@ export const WAVE = Object.freeze({
 });
 
 export const NEAR_WATER_STEP=.25;
+// The reef has a long green shoulder and a fading inside section on either break.
+export const REEF = { shoulderFade:94, shoulderEnd:130, insideFade:84, insideEnd:122, outside:-40 } as const;
 
 export interface WaveSample {
   height: number;
@@ -49,8 +51,8 @@ function field(x: number, z: number, time: number, direction: 1 | -1): Omit<Wave
   const crestZ = center + waveIndex * WAVE.spacing;
   const face = z - crestZ;
   // The wave shoals over the reef and dissipates in the shallow inside water.
-  const shelf = smoothstep(-54, -24, crestZ) * (1 - smoothstep(38, 67, crestZ));
-  const shoulder = smoothstep(-38, -22, u) * (1 - smoothstep(31, 55, u));
+  const shelf = smoothstep(-54, -24, crestZ) * (1 - smoothstep(REEF.insideFade, REEF.insideEnd, crestZ));
+  const shoulder = smoothstep(-38, -22, u) * (1 - smoothstep(REEF.shoulderFade, REEF.shoulderEnd, u));
   const peel = -20 + (crestZ + 10) * 0.72;
   const peak = Math.exp(-Math.pow((u - peel) / 12, 2));
   const set = .96 + .04 * Math.cos(waveIndex * 1.72);
@@ -88,7 +90,7 @@ export function orbitalCurrent(x:number,z:number,time:number,direction:1|-1){
   const center=WAVE.origin+time*WAVE.speed+crestOffset(x,direction);
   const index=Math.round((z-center)/WAVE.spacing),crest=center+index*WAVE.spacing;
   const face=z-crest,width=WAVE.backWidth+(WAVE.frontWidth-WAVE.backWidth)*smoothstep(-2,2,face);
-  const shelf=smoothstep(-54,-24,crest)*(1-smoothstep(38,67,crest));
+  const shelf=smoothstep(-54,-24,crest)*(1-smoothstep(REEF.insideFade,REEF.insideEnd,crest));
   const q=face/width;
   const speed=1.8*WAVE.height*WAVE.speed/(width*width)*(1-2*q*q)*Math.exp(-q*q)*shelf;
   return {x:-crestGradient(x,direction)*speed,z:speed};
@@ -115,8 +117,8 @@ vec4 waveInfo(vec2 p, float t, float direction) {
   float index = floor((p.y - center + 26.0) / 52.0);
   float crestZ = center + index * 52.0;
   float face = p.y - crestZ;
-  float shelf = smoothstep(-54.0, -24.0, crestZ) * (1.0 - smoothstep(38.0, 67.0, crestZ));
-  float shoulder = smoothstep(-38.0, -22.0, u) * (1.0 - smoothstep(31.0, 55.0, u));
+  float shelf = smoothstep(-54.0, -24.0, crestZ) * (1.0 - smoothstep(${REEF.insideFade}.0, ${REEF.insideEnd}.0, crestZ));
+  float shoulder = smoothstep(-38.0, -22.0, u) * (1.0 - smoothstep(${REEF.shoulderFade}.0, ${REEF.shoulderEnd}.0, u));
   float peel = -20.0 + (crestZ + 10.0) * 0.72;
   float peak = exp(-(u-peel)*(u-peel)/144.0);
   float setHeight = .96 + .04*cos(index*1.72);

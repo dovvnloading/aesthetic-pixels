@@ -6,6 +6,7 @@ import { createWater } from './water.ts';
 import { createRider } from './rider.ts';
 import type { loadSurfer } from './surfer.ts';
 import { createSpray } from './spray.ts';
+import { createWake } from './wake.ts';
 import { createGulls } from './wildlife.ts';
 import type { LightMode, StudyMode, Paintings } from './paint.ts';
 
@@ -28,6 +29,7 @@ export class CoastalRenderer {
   private sky=new THREE.HemisphereLight(0xfff4de,0x88bbb1,1.65);
   private sun=new THREE.DirectionalLight(0xffedd1,2.05);
   private spray=createSpray();
+  private wake:ReturnType<typeof createWake>;
   private gulls=createGulls();
   private light:LightMode='day';
   private study:StudyMode='a';
@@ -39,7 +41,8 @@ export class CoastalRenderer {
   constructor(private canvas:HTMLCanvasElement,private art:Paintings,surfer:Awaited<ReturnType<typeof loadSurfer>>) {
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
     this.renderer.setClearColor(0x598f9a);
-    this.lip=createWhitewater(art);this.sea=createWater(art);this.actor=createRider(surfer);
+    this.sea=createWater(art);this.lip=createWhitewater(art,this.sea.uniforms.frame);this.actor=createRider(surfer);
+    this.wake=createWake(art.foamBreakup,art.seaLace);
     this.sun.castShadow=true;
     this.sun.shadow.mapSize.set(1024,1024);
     Object.assign(this.sun.shadow.camera,{left:-2.3,right:2.3,top:2.3,bottom:-2.3,near:.1,far:18});
@@ -48,7 +51,7 @@ export class CoastalRenderer {
     this.renderer.shadowMap.enabled=true;
     this.renderer.shadowMap.type=THREE.PCFShadowMap;
     this.scene.add(this.sun.target);
-    this.scene.add(this.sea.backdrop,this.sea.water,...this.lip.sheets,...this.gulls.birds,this.sky,this.sun,this.actor.rider,this.spray.points);
+    this.scene.add(this.sea.backdrop,this.sea.water,this.wake.mesh,...this.lip.sheets,...this.gulls.birds,this.sky,this.sun,this.actor.rider,this.spray.points);
     this.setLight('day');this.resize();
   }
   resize() {
@@ -90,6 +93,7 @@ export class CoastalRenderer {
     this.sun.target.position.set(s.x,s.y,s.z);
     this.sun.position.set(s.x-5,s.y+9,s.z+3);
     this.actor.update(s);this.spray.update(s,delta,this.canvas.height);
+    this.wake.update(s,delta,u.foamColor.value);
     this.spray.color.value.copy(u.foamColor.value);
     this.previousNight+=((this.light==='moon'?1:0)-this.previousNight)*blend;
     u.night.value=this.previousNight;

@@ -27,12 +27,17 @@ export class SurfCamera {
     const dt=Math.max(0,elapsed);
     // Let the boom follow a portion of the turn. A world-fixed azimuth looks
     // straight down the stringer when the board comes around after kick-out.
-    const desiredAzimuth=(intro?-1.10:-1.12+.66*(1-Math.cos(s.yaw)))*s.breakDirection;
+    // See both sides of a cutback. Looking directly along a negative
+    // down-line course makes a real reversal appear stationary on screen.
+    const turningView=s.mode==='ride'?1:s.mode==='popup'?MathUtils.smootherstep(s.modeTime,0,.8):
+      s.mode==='kickout'?1-MathUtils.smootherstep(s.modeTime,0,1.3):0;
+    const bend=1-Math.cos(s.yaw);
+    const desiredAzimuth=(intro?-1.10:MathUtils.lerp(-1.12+.66*bend,-.23+.14*bend,turningView))*s.breakDirection;
     this.azimuth+=(desiredAzimuth-this.azimuth)*(cut?1:1-Math.exp(-(reducedMotion?1.4:2.25)*dt));
     const sin=Math.sin(this.azimuth),cos=Math.cos(this.azimuth);
     const follow=cut?1:1-Math.exp(-3.7*dt);
     const compose=intro?((portrait?.44:.60)-.5)*span*2*tangent*aspect:0;
-    const prediction=cut?0:.22;
+    const prediction=cut?0:.22+(reducedMotion?.09:.22)*turningView;
     this.anchor.x+=(s.x-compose*cos+s.vx*prediction-this.anchor.x)*follow;
     this.anchor.z+=(s.z+compose*sin+s.vz*prediction-this.anchor.z)*follow;
     const sideLag=(this.anchor.x-s.x)*cos-(this.anchor.z-s.z)*sin;

@@ -23,6 +23,7 @@ export class HullResponse {
   private rollRate=0;
   private planing=0;
   private lastWater:number[]=[];
+  private lastKeelLimit:number|undefined;
 
   update(s:SurfState,rail:number,stroke:number,speed:number,dt:number){
     const moving=s.mode==='ride'||s.mode==='popup'||s.mode==='catch'||s.mode==='kickout';
@@ -42,6 +43,7 @@ export class HullResponse {
     const cosRoll=Math.cos(s.bank),sinRoll=Math.sin(s.bank);
     const cosPitch=Math.cos(s.pitch),sinPitch=Math.sin(s.pitch);
     let lift=0,pitchMoment=0,rollMoment=0,lengthMoment=0,beamMoment=0,index=0;
+    let keelLimit=waterHeight(s.x,s.z,s.time,s.breakDirection)-foilHeight(0,-1)*cosRoll*cosPitch;
     for(const station of stations){
       const z=station.along;
       // As the board planes, the wetted footprint shifts toward the tail.
@@ -56,6 +58,7 @@ export class HullResponse {
         const relativeSpeed=surfaceRise-this.heaveRate-z*cosPitch*this.pitchRate-x*cosRoll*cosPitch*this.rollRate;
         // Once a station lifts free, gravity remains and water cannot pull it down.
         const clearance=boardHeight+station.bottom*cosRoll*cosPitch-surfaceHeight;
+        keelLimit=Math.max(keelLimit,s.y-clearance);
         const wetted=1-smooth((clearance+.003)/.033);
         const support=clamp(9.81+91*depth+145*Math.max(0,depth-.022)+12.5*relativeSpeed,0,33.81);
         const force=wetted*support-9.81;
@@ -74,6 +77,14 @@ export class HullResponse {
     const riderMoment=4.15*lean*cosRoll*leverage;
     this.rollRate+=(.49*(rollMoment+riderMoment)/beamMoment-2.1*deepRail*this.rollRate)*dt;
     s.y+=this.heaveRate*dt;
+    // When the turn crosses a steep lip, discard the upward velocity left by
+    // the previous face once the last wetted station unloads. Follow the
+    // moving water through the exit with the same keel and rail contact points.
+    if(s.y>keelLimit-.004){
+      s.y=keelLimit-.004;
+      if(this.lastKeelLimit!==undefined)this.heaveRate=Math.min(this.heaveRate,(keelLimit-this.lastKeelLimit)/dt);
+    }
+    this.lastKeelLimit=keelLimit;
     s.pitch+=this.pitchRate*dt;
     s.bank+=this.rollRate*dt;
   }

@@ -1,5 +1,20 @@
 # Plover Point verification
 
+## Playability
+
+The keyboard recording starts at the shore button, follows both turns through a complete change of direction, then shows a second catch. Captions mark the actual input events. The production UI and camera are visible throughout. Playback runs at one second per second of game time. [Watch the continuous run](plover-point/playability.mp4)
+
+| Check | Previous build | Revised build |
+| --- | --- | --- |
+| Wait for six seconds, then paddle | After another 24 seconds the board was 31.45 m shoreward with zero catches. The hint still said to paddle. | Resting through the first crest and tapping Paddle caught the following set through the production UI. |
+| Delayed catches across both breaks | 79 of 128 cases caught within 45 seconds of paddling. | All 128 caught within 15.87 seconds. The sweep combines eight start delays, four paddle angles and both Easy Catches settings. |
+| Two seconds of left rail on the right break | Down-line velocity reached −0.04 m/s. | Down-line velocity reached −2.93 m/s. Releasing carried the reverse course. Holding the opposite rail sent the board back onto the open shoulder. |
+| Ride straight from the first assisted catch | 9.73 s on the right break and 7.00 s on the left. | 24.03 s and 160 m on either break before the wave lost power. |
+
+The delayed-start example and the video use browser input. The 128-case sweep and the matched velocity and distance figures use the fixed-step simulation. The signed turn also has a camera check that compares the projected nose and tail on desktop and both phone orientations.
+
+Ten browser scenarios play through the normal start button, rail controls, exits and subsequent catches with keyboard, mouse, portrait and landscape touch emulation and the standard Gamepad API. They exercise two-finger steering and trim, pointer cancellation, focus loss while steering, controller disconnect, a natural finish and Drift takeover. A mouse-only check interrupts a pop-up with hints hidden, cancels the queued wave, rests and then catches another set. Run `npm run build` followed by `npm run review:playability`. Add `-- --film` for one frame per 1/30 s and the input timestamps. Physical touchscreen and controller feel still need hardware testing.
+
 ## Gameplay captures
 
 The screenshots and recordings below come from the running WebGL game. The full rides, pop-up and return use the current build. The board comparison and earlier close-ups document the individual hull and skinning corrections.
@@ -61,14 +76,14 @@ The moving hull drives lateral weight transfer at 60 Hz. The pelvis responds fir
 
 - Both filmed rides check the skinned waistband and thighs through the return. The tests also compare the live pose with the same pose on the same pitch with its roll response removed. Near the end of the pop-up the hips shift about 4.6 cm and the base of the neck about 11 cm across the board. The wrist, elbow and pelvis are sampled on every return tick to catch abrupt jumps.
 
-- The board tests cover 64 steering and trim schedules across both breaks, with interrupted exits and late catches. The full-ride traces check hull contact at 60 Hz. In the two matched rides, the center deck briefly dipped about 1 cm below the surface during recovery.
+- The board tests cover 64 steering and trim schedules across both breaks, with interrupted exits and late catches. The full-ride traces check hull contact at 60 Hz. In the two matched rides the deepest sampled point remained wetted and the lowest center-deck freeboard was −2.6 cm.
 - The 60 Hz simulation tests cover catch timing, paddle power, rail turns, recovery, mirrored directions, framerate independence and the next wave set. The full suite also exercises preferences and prototype preservation.
 - The character tests compare the skinned surface of the exported GLB with triangles of the rendered longboard between animation keys. Separate checks track the underside of the seated pelvis through both idle loops, entering and interrupting strokes, ankle drift, loop seams and frozen photo frames. Twenty-four surface samples stay within 2.5 mm of the deck through both idle loops and span more than 28 cm across the deck and 12 cm along it. The recovery test checks for thigh triangles crossing the waistband and limits fabric stretch on both breaks.
 - The tissue test compares the animated surface with the same limb poses and the tissue controls at rest. Separate tests track the material depth on both sides, the seat contact patch against the deck, and the leading thigh as it passes the waistband. The last check samples the pop-up at 240 Hz through the tuck and foot plant.
 - The wrist test tracks six material cross-sections per hand across all thirteen clips, checks adjacent rotation keys, and checks the return to idle. The contact test measures the palm heel and hand against the rendered deck on both breaks.
 - In the earlier tissue review, Blender imported the 47-joint skin. Across 162 sampled replay poses on each break, the checked chest and arm triangles and the checked glute and limb triangles stayed clear.
 - Both gameplay recordings include the stereo game mix with the Studio score and reactive water effects.
-- Both deterministic recorded routes contain a catch, a pop-up, two steering reversals, a kick-out, recovery and a return to the lineup. The recorded scripts each completed one ride. The corresponding simulation trace measured 26.57 m down the line.
+- Both deterministic recorded routes contain a catch, a pop-up, two steering reversals, a kick-out, recovery and a return to the lineup. Each measured 27.12 m of travel on the wave.
 - Playwright opened the self-contained production HTML directly from disk with networking disabled. The desktop path exercised actual keyboard controls, audio activation, lighting and settings persistence, pause, photo export and Drift.
 - Chromium's touch emulation at 390 × 844 exercised the hold-to-paddle button, a catch, and a tap-to-exit. Hardware touch devices, Safari, Firefox and physical gamepads still require separate testing.
 - A 1280 × 720 desktop capture run measured a median frame interval of 16.7 ms and a 95th percentile of 16.8 ms on this host. These values describe the recorded run.

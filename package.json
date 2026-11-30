@@ -11,7 +11,8 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "check": "tsc --noEmit",
     "replay": "node --experimental-strip-types scripts/replay.ts",
-    "review": "node scripts/review.mjs"
+    "review": "node scripts/review.mjs",
+    "review:playability": "node scripts/review-playability.mjs"
   },
   "dependencies": {
     "@fontsource/dm-sans": "^5.3.0",

@@ -61,3 +61,21 @@ test('paused photo adjustments, mirrored breaks and near-period resets frame the
     assert.ok(z>=0&&w>=0&&x+z<=1.00001&&y+w<=1.00001);
   }
 });
+
+test('the nose visibly crosses the frame in a cutback and points down the shoulder again',()=>{
+  for(const direction of [1,-1] as const) for(const aspect of [390/844,16/9,844/390]){
+    const sim=new SurfSimulation(direction),camera=new SurfCamera(),point=new Vector3();
+    for(let tick=0;tick<660;tick++){
+      const steer=tick>=360&&tick<490?-direction:tick>=550?direction:0;
+      sim.step({paddle:tick<270,steer,trim:0,kickOut:false,assist:false});
+      const s=sim.state;
+      camera.update(s,aspect,38,1,{});
+      if(![359,489,548,659].includes(tick))continue;
+      const screenX=(along:number)=>point.set(s.x+Math.sin(s.yaw)*along,s.y+Math.sin(s.pitch)*along,
+        s.z+Math.cos(s.yaw)*along).project(camera.lens).x;
+      const signedSpan=(screenX(1.68)-screenX(-1.40))*.5*aspect;
+      const travel=tick===489||tick===548?-direction:direction;
+      assert.ok(s.vx*travel>2 && signedSpan*travel>(aspect<1?.19:.30),'cutback silhouette at '+tick);
+    }
+  }
+});
