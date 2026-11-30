@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SurfState } from '../sim/surf.ts';
 import { waterHeight } from '../sim/waves.ts';
+import {OCEAN_TILE} from '../sim/endless-wave.ts';
 
 const SIZE=144;
 interface Droplet {x:number;z:number;y:number;vx:number;vz:number;vy:number;age:number;life:number;size:number}
@@ -22,10 +23,12 @@ export function createSpray() {
   });
   const points=new THREE.Points(geometry,mat);points.frustumCulled=false;points.renderOrder=3;
   const drops:Droplet[]=[];
-  let accumulator=0,seed=719;
+  let accumulator=0,seed=719,lastZ=0;
   function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   function update(s:SurfState,dt:number,height:number) {
     if(dt<0||dt>.26){drops.length=0;accumulator=0;dt=0}
+    else if(s.endless&&s.z-lastZ>OCEAN_TILE/2)for(const p of drops)p.z+=OCEAN_TILE;
+    lastZ=s.z;
     const riding=s.mode==='ride'||s.mode==='popup';
     const speed=Math.max(0,s.waterSpeed-.24);
     accumulator+=dt*(riding?Math.min(6,speed)*(7+23*s.spray):Math.min(speed,2)*7);
@@ -36,8 +39,8 @@ export function createSpray() {
       const rail=(.22+rand()*.11)*side, along=-.3-rand()*1.1;
       const x=s.x+Math.sin(angle)*along+Math.cos(angle)*rail;
       const z=s.z+Math.cos(angle)*along-Math.sin(angle)*rail;
-      const surface=waterHeight(x,z,s.time,s.breakDirection);
-      const rise=(waterHeight(x,z,s.time+.033,s.breakDirection)-surface)/.033;
+      const surface=waterHeight(x,z,s.time,s.breakDirection,s.endless);
+      const rise=(waterHeight(x,z,s.time+.033,s.breakDirection,s.endless)-surface)/.033;
       const fan=side*(.32+rand()*(.65+2*s.spray));
       drops.push({x,z,y:surface+.024,
         vx:s.vx*.28+Math.cos(angle)*fan,vz:s.vz*.28-Math.sin(angle)*fan,
@@ -50,7 +53,7 @@ export function createSpray() {
       if(p.age>p.life){drops.splice(i,1);continue}
       p.x+=p.vx*dt;p.z+=p.vz*dt;
       p.vy-=dt*9.81;p.y+=p.vy*dt;
-      if(p.y<waterHeight(p.x,p.z,s.time,s.breakDirection)){drops.splice(i,1);continue}
+      if(p.y<waterHeight(p.x,p.z,s.time,s.breakDirection,s.endless)){drops.splice(i,1);continue}
       positions[count*3]=p.x;positions[count*3+1]=p.y;positions[count*3+2]=p.z;
       const age=p.age/p.life;
       sizes[count]=p.size*(1-.32*age);

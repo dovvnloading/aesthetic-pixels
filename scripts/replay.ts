@@ -109,7 +109,7 @@ const artifact = {
   evidenceKind: 'deterministic-simulation-not-visual',
   limitations: [
     'These traces establish simulation behavior; they are not gameplay recordings or visual quality evidence.',
-    'The authored break is finite. Manual return to the lineup and Drift resets belong to the application layer.',
+    'These scenarios use the original finite-break animation lab. Endless course behavior is exercised by the endless simulation and browser tests.',
     'Keyboard, touch, GPU contact, camera comfort, and real-time performance require separate browser verification.',
   ],
   reproduce: 'node --experimental-strip-types scripts/replay.ts',

@@ -1,6 +1,27 @@
 # Plover Point verification
 
-## Playability
+## Endless surfing
+
+The release starts with the rider standing on the board. The first pair of flags is 24 m ahead. Left and right steer in screen space on either break. Distance, gate count and the chain of consecutive gates are visible during play.
+
+| Check | Result |
+| --- | --- |
+| One hour of simulated play with hands off | 23,639.8 m, 376 gates made and 280 missed. The run continued through 11 ocean-origin changes. |
+| One hour of simulated Drift on the opposite break | 23,960.5 m and all 665 gates made in a single run. |
+| Miss and recover with the keyboard | Three consecutive misses, then a successful fifth gate. Only a deliberate New run returned distance to zero. |
+| Cross the first ocean-origin change in the browser | Between 2,047.31 m and 2,048.54 m the rider, foam trail and next pair stayed in view. Drift carried its 57-gate streak through the crossing and made gate 58. |
+| Hold and reverse both rails | The 30, 60 and 144 fps simulations produced identical trajectories and gate counts. |
+| Hull and camera | In 680 simulated seconds per break, the sampled center deck stayed at least 1.07 cm above the rendered water, with the keel in contact. Both ends of the board and the rider's upper body stayed in frame at desktop, portrait and landscape aspect ratios. |
+
+The normal-speed clip shows the actual title button, a pass through the first pair, a left turn that misses the second, and a right turn to make the third. The clip uses the gameplay camera and records one frame per 1/30 s. [Play the keyboard run](plover-point/endless-surf.mp4)
+
+The offline browser suite exercises mouse and keyboard input, emulated touch in both orientations and a simulated standard gamepad. It checks the actual interface, pointer cancellation, focus loss, Drift takeover, pause, settings persistence and PNG photo export. Physical touch and controller hardware were outside this pass. [Desktop gameplay](plover-point/endless.jpg) · [Portrait gameplay](plover-point/endless-portrait.jpg) · [Title screen](plover-point/endless-shore.jpg)
+
+## Earlier finite-break studies
+
+The following playtests and recordings document the finite-break design and character work through commit `56cbdcd`. Its fixed choreography remains accessible in the animation lab.
+
+### Finite-break playability
 
 The keyboard recording starts at the shore button, follows both turns through a complete change of direction, then shows a second catch. Captions mark the actual input events. The production UI and camera are visible throughout. Playback runs at one second per second of game time. [Watch the continuous run](plover-point/playability.mp4)
 
@@ -15,9 +36,9 @@ The delayed-start example and the video use browser input. The 128-case sweep an
 
 Ten browser scenarios play through the normal start button, rail controls, exits and subsequent catches with keyboard, mouse, portrait and landscape touch emulation and the standard Gamepad API. They exercise two-finger steering and trim, pointer cancellation, focus loss while steering, controller disconnect, a natural finish and Drift takeover. A mouse-only check interrupts a pop-up with hints hidden, cancels the queued wave, rests and then catches another set. Run `npm run build` followed by `npm run review:playability`. Add `-- --film` for one frame per 1/30 s and the input timestamps. Physical touchscreen and controller feel still need hardware testing.
 
-## Gameplay captures
+### Finite-break gameplay captures
 
-The screenshots and recordings below come from the running WebGL game. The full rides, pop-up and return use the current build. The board comparison and earlier close-ups document the individual hull and skinning corrections.
+The screenshots and recordings below come from the running WebGL game at the time of each study. The board comparison and close-ups document the individual hull and skinning corrections.
 
 | Scene | Capture |
 | --- | --- |

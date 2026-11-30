@@ -35,6 +35,9 @@ function waterAxis(extent:number){
 
 export function createWater(art: Paintings) {
   const uniforms = {
+    endless:{value:0},courseOffset:{value:0},
+    buoyPairs:{value:[new THREE.Vector4(),new THREE.Vector4()]},
+    nextGate:{value:new THREE.Vector3()},
     night: {value:0}, coastA: { value: art.day }, coastB: { value: art.day }, lightMix: { value: 1 },
     frame: { value: new THREE.Vector4(1, 1, 0, 0) },
     surfaceMap: { value: art.seaLace }, viewport: { value: new THREE.Vector2() }, foamMap: { value: art.foamBreakup }, time: { value: 0 }, direction: { value: 1 },
@@ -73,12 +76,14 @@ export function createWater(art: Paintings) {
       uniform float time, direction;
       varying vec4 wave;
       varying vec3 world, baseProjection;
-      varying float slope;
+      varying float slope,acrossCourse;
       ${WAVE_GLSL}
       void main(){
         vec3 p = (modelMatrix * vec4(position,1.)).xyz;
         wave=waveInfo(p.xz,time,direction);
-        slope=(waveHeight(p.xz+vec2(0.,.14),time,direction)-wave.x)/.14;
+        acrossCourse=endless>.5?(p.x-endlessCrest(-p.z,time,direction))*direction:0.;
+        vec2 stepAxis=endless>.5?vec2(direction*.14,0.):vec2(0.,.14);
+        slope=(waveHeight(p.xz+stepAxis,time,direction)-wave.x)/.14;
         vec4 flatClip=projectionMatrix*viewMatrix*vec4(p,1.);
         baseProjection=vec3(flatClip.xy, flatClip.w);
         p.y = wave.x;
@@ -90,19 +95,21 @@ export function createWater(art: Paintings) {
       ${coastMaskGLSL}
       uniform sampler2D foamMap, surfaceMap;
       uniform vec2 viewport;
-      uniform float time, direction, study;
+      uniform float time, direction, study,courseOffset,endless;
+      uniform vec4 buoyPairs[2];
+      uniform vec3 nextGate;
       uniform vec4 hull;
       uniform vec3 foamColor, glassColor;
       uniform vec2 rider, heading;
       varying vec4 wave;
       varying vec3 world, baseProjection;
-      varying float slope;
+      varying float slope,acrossCourse;
       void main(){
         vec2 screen = vec2(.5,-.5)*baseProjection.xy/baseProjection.z+.5;
         vec2 raster=vec2(gl_FragCoord.x/viewport.x,1.-gl_FragCoord.y/viewport.y);
         vec2 viewUV=artwork(raster);
         vec2 flatUV=artwork(screen);
-        vec2 p=world.xz;
+        vec2 p=world.xz+vec2(0.,courseOffset);
         float coast=coastEdge(flatUV.x);
         float sea=seaCoverage(flatUV);
         // Only the offshore surface is displaced. Keep the exact shape of the shore.
@@ -138,7 +145,8 @@ export function createWater(art: Paintings) {
         color+=foamColor*(.046*height+.028*(lace.b-.5))*focus;
         // The turbulent band grows only behind the peeling part of the crest.
         float turbulence=(broad.g-.5)*2.9+(lace.b-.5)*.65;
-        float lip=wave.y-turbulence;
+        float faceDistance=endless>.5?acrossCourse-28.*floor((acrossCourse+14.)/28.):wave.y;
+        float lip=faceDistance-turbulence;
         float br=wave.z*wave.w;
         float froth=exp(-((lip+.6)*(lip+.6))/1.96)*br;
         float wash=smoothstep(-10.,-1.,lip)*(1.-smoothstep(-1.,2.6,lip))*br;
@@ -153,7 +161,7 @@ export function createWater(art: Paintings) {
         color=mix(color,foamColor,clamp(white+crestLine*.38+lipCap*(.34+.47*scallop)+lacing,0.,.96));
         // Only wetted rails displace water. The aft wash breaks up in world
         // space while the board pulls away from the spray left on its old track.
-        vec2 rel=p-rider,axis=heading;
+        vec2 rel=world.xz-rider,axis=heading;
         float along=dot(rel,axis),across=dot(rel,vec2(axis.y,-axis.x));
         float t=clamp((along+1.40)/3.08,0.,1.);
         float beam=.312*pow(max(0.,4.*t*(1.-t)),.47)*(1.+.07*(t-.5));
@@ -168,6 +176,19 @@ export function createWater(art: Paintings) {
         float shadow=exp(-across*across/.14-along*along/1.3);
         color*=1.-.16*shadow;
         color=mix(color,foamColor,washEdge*(.065+.70*speed)*(.30+.70*lace.b));
+        if(endless>.5){
+          float inside=smoothstep(nextGate.x,nextGate.x+.36,world.x)*(1.-smoothstep(nextGate.y-.36,nextGate.y,world.x));
+          float band=1.-smoothstep(.045,.19,abs(world.z-nextGate.z+.08*sin(world.x*4.+time)));
+          color=mix(color,mix(foamColor,vec3(1.,.88,.57),.38),inside*band*(.15+.53*lace.g));
+          for(int j=0;j<2;j++){
+            vec4 pair=buoyPairs[j];
+            float radius=min(length(world.xz-pair.xy),length(world.xz-pair.zw));
+            color*=1.-.22*exp(-radius*radius/.20);
+            float contact=(radius-.29)/.09,ring=(radius-.48-.055*sin(time*2.+float(j)))/.047;
+            float waterline=exp(-contact*contact),ripple=exp(-ring*ring);
+            color=mix(color,foamColor,(.46*waterline+.26*ripple)*(.52+.48*lace.g));
+          }
+        }
         if(study>.5 && study<1.5) color=mix(color,color*vec3(.72,.95,1.13),.75);
         if(study>1.5) color=mix(color,color*vec3(1.08,.92,.90)+vec3(.025,.012,.04),.85);
         gl_FragColor=vec4(color,sea);

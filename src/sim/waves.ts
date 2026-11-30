@@ -1,3 +1,4 @@
+import {endlessField,ENDLESS_GLSL} from './endless-wave.ts';
 /** Shared analytic reef break. Metres / seconds; +z is shoreward. */
 export const WAVE = Object.freeze({
   speed: 3.5,
@@ -72,13 +73,20 @@ function field(x: number, z: number, time: number, direction: 1 | -1): Omit<Wave
   return { height, crestZ, face, breaking, energy, waveIndex };
 }
 
-export function waterHeight(x:number,z:number,time:number,direction:1|-1){
-  return field(x,z,time,direction).height;
+export function waterHeight(x:number,z:number,time:number,direction:1|-1,endless=false){
+  return endless?endlessField(x,z,time,direction).height:field(x,z,time,direction).height;
 }
 
 /** Upper surface of the reef and its peeling lip along a camera sightline. */
-export function crestSurface(x:number,z:number,time:number,direction:1|-1){
-  const wave=field(x,z,time,direction);
+export function crestSurface(x:number,z:number,time:number,direction:1|-1,endless=false){
+  const wave=endless?endlessField(x,z,time,direction):field(x,z,time,direction);
+  if(endless){
+    // Cover the rendered whitewater arc, including its 12 mm surface offset.
+    // Horizontal chop can move the sheet up to 0.56 m off the crest.
+    if(wave.face< -1.02||wave.face>3.45)return wave.height;
+    const swellAtCrest=wave.energy*Math.exp(wave.face*wave.face/169);
+    return wave.height+.012+1.22*(.022+.065*wave.breaking)*swellAtCrest;
+  }
   // The whitewater sheet extends from the crest to at most 3.4 m shoreward.
   const lip=smoothstep(-1.05,-.25,wave.face)*(1-smoothstep(1.8,3.5,wave.face));
   return wave.height+lip*wave.breaking*wave.energy*.46;
@@ -108,10 +116,13 @@ export function sampleWave(x: number, z: number, time: number, direction: 1 | -1
 
 /** Same field as the CPU. p is world (x,z); result is height, face, breaking, energy. */
 export const WAVE_GLSL = /* glsl */ `
+uniform float endless;
+${ENDLESS_GLSL}
 float reefCrest(float u, float t, float index) {
   return -10.0 + t * 3.5 + index * 52.0 + .15 * u + 1.1 * sin(u * .14) + .26 * sin(u * .41);
 }
 vec4 waveInfo(vec2 p, float t, float direction) {
+  if(endless>.5)return endlessField(p,t,direction);
   float u = p.x * direction;
   float center = reefCrest(u, t, 0.0);
   float index = floor((p.y - center + 26.0) / 52.0);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {WAVE_GLSL} from '../sim/waves.ts';
 import type {SurfState} from '../sim/surf.ts';
+import {OCEAN_TILE} from '../sim/endless-wave.ts';
 
 interface TrackPoint {x:number;z:number;rightX:number;rightZ:number;time:number;distance:number;load:number;speed:number}
 const life=2.35,interval=1/24,rows=Math.ceil(life/interval)+3,columns=7;
@@ -18,7 +19,7 @@ export function createWake(foam:THREE.Texture,lace:THREE.Texture){
   geometry.setIndex(indices);geometry.setDrawRange(0,0);
   const material=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
-    uniforms:{foam:{value:foam},lace:{value:lace},time:{value:0},direction:{value:1},color:{value:new THREE.Vector3()}},
+    uniforms:{foam:{value:foam},lace:{value:lace},time:{value:0},endless:{value:0},direction:{value:1},color:{value:new THREE.Vector3()}},
     vertexShader:`
       ${WAVE_GLSL}
       uniform float time,direction;attribute vec4 detail;varying vec4 trail;
@@ -43,9 +44,11 @@ export function createWake(foam:THREE.Texture,lace:THREE.Texture){
   });
   const mesh=new THREE.Mesh(geometry,material);mesh.frustumCulled=false;mesh.renderOrder=-.5;
   const track:TrackPoint[]=[];
-  let lastTime=-Infinity;
+  let lastTime=-Infinity,lastZ=0;
   function update(s:SurfState,dt:number,color:THREE.Vector3){
     if(dt<0||s.time<lastTime)track.length=0;
+    else if(s.endless&&s.z-lastZ>OCEAN_TILE/2)for(const p of track)p.z+=OCEAN_TILE;
+    lastZ=s.z;material.uniforms.endless.value=Number(!!s.endless);
     material.uniforms.time.value=s.time;material.uniforms.direction.value=s.breakDirection;material.uniforms.color.value.copy(color);
     if(dt===0)return;
     lastTime=s.time;

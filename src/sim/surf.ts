@@ -13,6 +13,7 @@ export interface SurfInput {
   assist: boolean;
 }
 export interface SurfState {
+  endless?: boolean;
   time: number;
   x: number;
   y: number;

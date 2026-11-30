@@ -7,6 +7,9 @@ import { createRider } from './rider.ts';
 import type { loadSurfer } from './surfer.ts';
 import { createSpray } from './spray.ts';
 import { createWake } from './wake.ts';
+import {EndlessCamera} from './endless-camera.ts';
+import {createCourseBuoys} from './course-buoys.ts';
+import {courseGate} from '../sim/endless.ts';
 import { createGulls } from './wildlife.ts';
 import type { LightMode, StudyMode, Paintings } from './paint.ts';
 
@@ -22,6 +25,8 @@ export class CoastalRenderer {
   private renderer: THREE.WebGLRenderer;
   private scene=new THREE.Scene();
   private view=new SurfCamera();
+  private coastView=new EndlessCamera();
+  private buoys:ReturnType<typeof createCourseBuoys>;
   private camera=this.view.lens;
   private lip:ReturnType<typeof createWhitewater>;
   private sea:ReturnType<typeof createWater>;
@@ -35,6 +40,7 @@ export class CoastalRenderer {
   private study:StudyMode='a';
   private width=1; private height=1; private zoom=1; private angle=38;
   private frames=0; private lastTime=NaN;
+  private lastDirection=0;
   private lastState?:SurfState; private options:CameraOptions={};
   private colors={foam:new THREE.Vector3(),glass:new THREE.Vector3(),tint:new THREE.Vector3()};
   private previousNight=0;
@@ -43,6 +49,7 @@ export class CoastalRenderer {
     this.renderer.setClearColor(0x598f9a);
     this.sea=createWater(art);this.lip=createWhitewater(art,this.sea.uniforms.frame);this.actor=createRider(surfer);
     this.wake=createWake(art.foamBreakup,art.seaLace);
+    this.buoys=createCourseBuoys(art.buoy);this.scene.add(this.buoys.group);
     this.sun.castShadow=true;
     this.sun.shadow.mapSize.set(1024,1024);
     Object.assign(this.sun.shadow.camera,{left:-2.3,right:2.3,top:2.3,bottom:-2.3,near:.1,far:18});
@@ -72,13 +79,21 @@ export class CoastalRenderer {
   setStudy(study:StudyMode){this.study=study;this.sea.uniforms.study.value=['a','b','c'].indexOf(study)}
   setZoom(zoom:number){this.zoom=THREE.MathUtils.clamp(zoom,.65,1.65)}
   setCameraAngle(angle:number){this.angle=THREE.MathUtils.clamp(angle,30,78)}
-  render(s:SurfState,dt:number,options:CameraOptions={}) {
+  render(s:SurfState,dt:number,options:CameraOptions & {gateIndex?:number;roomy?:boolean}={}) {
     this.lastState=s;this.options=options;
-    const reset=!Number.isFinite(this.lastTime)||s.time<this.lastTime-.03||s.time-this.lastTime>.28;
+    const reset=!Number.isFinite(this.lastTime)||s.time<this.lastTime-.03||s.time-this.lastTime>.28||s.breakDirection!==this.lastDirection;
+    this.lastDirection=s.breakDirection;
     const delta=reset?-1:s.time-this.lastTime;
     const u=this.sea.uniforms;
-    this.view.update(s,this.width/this.height,this.angle,this.zoom,options);
-    u.frame.value.copy(this.view.artwork);
+    const view=s.endless?this.coastView:this.view;
+    view.update(s,this.width/this.height,this.angle,this.zoom,options);this.camera=view.lens;
+    u.frame.value.copy(view.artwork);u.endless.value=Number(!!s.endless);
+    u.courseOffset.value=s.endless?-s.rideDistance-s.z:0;
+    if(s.endless)u.buoyPairs.value.forEach((pair,i)=>{
+      const g=courseGate(Math.max(0,(options.gateIndex??0)-1)+i,s.breakDirection,options.roomy);
+      const z=s.z-(g.distance-s.rideDistance);pair.set(g.x-g.halfWidth,z,g.x+g.halfWidth,z);
+      if(g.index===(options.gateIndex??0))u.nextGate.value.set(g.x-g.halfWidth,g.x+g.halfWidth,z);
+    });
     this.sea.water.position.set(Math.round(s.x/2)*2,0,Math.round(s.z/2)*2);
     u.viewport.value.set(this.canvas.width,this.canvas.height);
     u.time.value=s.time;u.direction.value=s.breakDirection;
@@ -98,6 +113,7 @@ export class CoastalRenderer {
     this.previousNight+=((this.light==='moon'?1:0)-this.previousNight)*blend;
     u.night.value=this.previousNight;
     this.lip.update(s,u.foamColor.value);
+    this.buoys.update(s,options.gateIndex??0,options.roomy??true,this.colors.tint);
     this.gulls.update(s.time,this.previousNight,this.camera,u.frame.value);
     this.renderer.render(this.scene,this.camera);this.frames++;this.lastTime=s.time;
   }

@@ -8,10 +8,15 @@ The camera looks across the moving face toward the headland. The stable lighthou
 | Sunset coastline | [dusk.webp](../src/art/dusk.webp) |
 | Moonlight coastline | [moon.webp](../src/art/moon.webp) |
 | Rigged surfer | [Game GLB](../src/art/plover-surfer.glb) · [Meshy FBX master](../art-source/meshy/plover-surfer.fbx) · [GPT Image reference](../art-source/meshy/plover-surfer-reference.png) |
+| Flagged course buoy | [course-buoy.webp](../src/art/course-buoy.webp) |
 | Painted foam | [sea-lace.webp](../src/art/sea-lace.webp) |
 | Foam breakup mask | [foam-breakup.webp](../src/art/foam-breakup.webp) |
 
 The coastal paintings, foam and surfer artwork were generated with the built-in image generation tool. The following prompts record their provenance. The historical pose paintings below established the character design. The runtime uses the rigged GLB for every pose.
+
+## Endless course buoys
+
+GPT Image generated a painted amber buoy with ivory bands, a short mast and a coral pennant on a transparent background. The release uses a 256 by 384 pixel WebP. Each flag floats at its own sampled water height. Ripples, contact shading and the thin line between the active pair are drawn on the wave surface.
 
 ## Daylight
 

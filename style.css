@@ -87,27 +87,20 @@ body:not(.is-playing) .playing-only { display:none }
 .play-heading { bottom:100px;pointer-events:none }
 .play-heading h2 { font:400 clamp(35px,3.4vw,59px)/1.04 var(--serif); letter-spacing:-.028em; margin:9px 0 7px }
 #footer-subtitle { font-size:11px;letter-spacing:.035em;color:#f9f0d6bb }
-body.is-playing .report { bottom:100px }
-.surf-prompt,.ride-note,.toast { position:absolute; left:50%; transform:translateX(-50%); border:1px solid #fff4d949; background:#173c44c9; border-radius:30px; backdrop-filter:blur(7px); color:var(--cream); font-size:12px }
+.surf-prompt,.toast { position:absolute; left:50%; transform:translateX(-50%); border:1px solid #fff4d949; background:#173c44c9; border-radius:30px; backdrop-filter:blur(7px); color:var(--cream); font-size:12px }
 .surf-prompt { bottom:96px; display:flex; align-items:center; gap:9px; padding:9px 14px; max-width:35vw; text-align:center }
 .surf-prompt svg { width:17px; height:17px; color:var(--accent) }
-.lineup-action { color:#153f43;background:var(--accent);border-radius:20px;white-space:nowrap;padding:7px 12px;font-weight:600 }
 .rail-meter { width:42px;height:8px;position:relative;flex:none;background:linear-gradient(90deg,transparent,rgba(255,246,216,.47),transparent) center/100% 1px no-repeat }
 .rail-meter::before {content:"";position:absolute;left:50%;height:6px;top:1px;border-left:1px solid #fff4d980}
 .rail-meter i {position:absolute;left:calc(50% + var(--turn,0)*18px);top:2px;width:5px;height:5px;border-radius:50%;background:var(--accent);transform:translateX(-50%)}
 @media(min-width:901px) and (pointer:fine) and (min-height:540px){.is-playing .surf-prompt{bottom:72px}}
-.surf-prompt.action-only {padding:3px}
-.surf-prompt.action-only > :not(button) {display:none}
-.climb-arrow { transform:rotate(-90deg) }.drop-control svg { transform:rotate(90deg) }
-.ride-note,.toast { top:94px; padding:10px 18px; width:max-content; max-width:88vw; text-align:center; z-index:6 }
+.toast { top:94px; padding:10px 18px; width:max-content; max-width:88vw; text-align:center; z-index:6 }
 .toast { top:144px }
 .touch-controls { position:absolute; bottom:75px; left:17px;right:17px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none }
-.touch-action,.touch-steer { display:flex; gap:6px; flex-wrap:wrap;pointer-events:auto;align-items:center }
-.touch-controls button { display:grid;place-items:center;min-width:46px;min-height:46px;border:1px solid #fff0ca66;background:#183944b8;border-radius:50%;touch-action:none;user-select:none }
-.touch-steer>span { display:none }
-.touch-action button { border-radius:12px;min-width:51px;padding:7px 9px;gap:3px }
-.touch-action span { font-size:8px;letter-spacing:.08em }
-.touch-controls .touch-paddle { background:var(--accent);color:var(--ink) }
+.touch-controls button { pointer-events:auto;display:grid;place-items:center;width:58px;height:58px;border:1px solid #fff0ca88;background:#183944c9;border-radius:50%;touch-action:none;user-select:none }
+.touch-controls button.is-held {background:var(--accent);color:#183944}
+.is-playing .report {display:none}
+.play-heading h2 {font-variant-numeric:tabular-nums}
 .touch-controls .is-held { filter:brightness(.82);transform:scale(.96) }
 .lab-output { position:absolute;left:10px;top:85px;max-width:min(620px,88vw);font:10px monospace;background:#123c40e0;color:white;padding:7px;z-index:9 }
 .gpu-fallback { position:absolute;inset:0;margin:auto;height:fit-content;z-index:10 }
@@ -131,9 +124,10 @@ body.is-playing .report { bottom:100px }
   .site-footer nav {gap:18px}.site-footer button {min-height:36px}.control-hint {display:none}
   body.is-playing .site-footer nav {margin:0;width:100%;justify-content:space-between}
   .play-heading {top:79px;bottom:auto;text-shadow:0 1px 7px #17333eaa}.play-heading h2 {font-size:32px}.play-heading .location-line {font-size:8px}
+  body.is-playing .sea-vignette {background:radial-gradient(ellipse at 0% 0%,#16313c9c,transparent 46%),linear-gradient(0deg,#082d38db,transparent 34%)}
   .surf-prompt {left:var(--margin);transform:none;text-align:left;bottom:136px;font-size:11px;max-width:calc(100vw - 40px)}
   .is-playing .light-pill {width:36px;padding:0}.is-playing .light-pill span,.is-playing .light-pill .chevron {display:none}
-  .ride-note,.toast {top:179px}
+  .toast {top:179px}
   .is-playing .report {display:none}.touch-controls {bottom:72px}
 }
 @media(pointer:coarse) and (min-width:701px) {

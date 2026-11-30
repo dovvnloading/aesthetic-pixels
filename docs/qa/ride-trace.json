@@ -1,17 +1,17 @@
 {
   "schemaVersion": 2,
   "evidenceKind": "deterministic-simulation-not-visual",
-  "limitations": ["These traces establish simulation behavior; they are not gameplay recordings or visual quality evidence.", "The authored break is finite. Manual return to the lineup and Drift resets belong to the application layer.", "Keyboard, touch, GPU contact, camera comfort, and real-time performance require separate browser verification."],
+  "limitations": ["These traces establish simulation behavior; they are not gameplay recordings or visual quality evidence.", "These scenarios use the original finite-break animation lab. Endless course behavior is exercised by the endless simulation and browser tests.", "Keyboard, touch, GPU contact, camera comfort, and real-time performance require separate browser verification."],
   "reproduce": "node --experimental-strip-types scripts/replay.ts",
   "sourceHashes": {
-    "src/sim/surf.ts": "cc6d34c806b9acef2db62a910fada11df6fcbb8641b64e7dfa29ab2a76e8b311",
+    "src/sim/surf.ts": "a0b99ef0305c207f1009e1bd6ca740e3c2ab9fb3d5c9af33849b76c08c563574",
     "src/sim/hull.ts": "7ec1cae77e6489e164f3f4b0d79d8b476521e2dbccd1f7a5b6dc4a1c6526ffe5",
     "src/sim/board-shape.ts": "a46e3ab9b534b5e39bf1762ec7031dea5838667fc77146d09965ac599bcad4e4",
-    "src/sim/waves.ts": "7472853b1d095a2c345d9dda9175ec09402e52843b988770d336705dc2e6c9f8",
+    "src/sim/waves.ts": "31bd1172620a9668091f205cd7457bc2b4c8a5693977fa74335f7fe3f3339656",
     "src/render/longboard.ts": "8e21293ce744670b2d2797656165d7b2dbf86de73d421a90bdcddf8c27525d37",
     "src/qa/replay-input.ts": "411f5124c17d371dafd2200101971f861f2b8f80ebdb5e9d754e4be12e48c5bc",
-    "scripts/hull-contact.ts": "c2e77b1da9417a84450913ab89fc1912711f8488f72f947a86577cdfca34e247",
-    "scripts/replay.ts": "d218827313322c8fdccb6749d268042e206bb98bebe137caa37cf5520cdeb65e"
+    "scripts/hull-contact.ts": "3cde37569a79c969d4dceb072e74a2a31c6cd0be5dbf4753106e6d4a719f7c42",
+    "scripts/replay.ts": "1a545624dbe1d46107695fec01be86b9cfc0d850cd03da5d3e0b943a9d477f81"
   },
   "fixedStepSeconds": 0.016666666666666666,
   "durationSeconds": 14,

@@ -1,10 +1,6 @@
 import { sampleWave, WAVE } from './sim/waves.ts';
 import type { SurfState } from './sim/surf.ts';
-
-export function crestCountdown(s:SurfState): number {
-  const phase=((s.face % WAVE.spacing)+WAVE.spacing)%WAVE.spacing;
-  return phase/WAVE.speed;
-}
+import {endlessField} from './sim/endless-wave.ts';
 
 /** A forward sample of the actual wave train at the board, in metres. */
 export function drawForecast(canvas:HTMLCanvasElement,s:SurfState) {
@@ -19,7 +15,7 @@ export function drawForecast(canvas:HTMLCanvasElement,s:SurfState) {
   const line=new Path2D();const pad=4;
   for(let i=0;i<=100;i++){
     const x=pad+(w-2*pad)*i/100;
-    const sample=sampleWave(s.x,s.z,s.time+i*.38,s.breakDirection);
+    const sample=s.endless?endlessField(s.x,s.z-i*.7,s.time+i*.12,s.breakDirection):sampleWave(s.x,s.z,s.time+i*.38,s.breakDirection);
     const y=h*.85-sample.height/WAVE.height*h*.68;
     if(i===0)line.moveTo(x,y);else line.lineTo(x,y);
   }

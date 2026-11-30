@@ -18,7 +18,7 @@ export function hullContactSampler(){
       const key=x*65536+z;
       let h=heights.get(key);
       if(h===undefined){
-        h=waterHeight(x*step,z*step,s.time,s.breakDirection);
+        h=waterHeight(x*step,z*step,s.time,s.breakDirection,s.endless);
         heights.set(key,h);
       }
       return h;

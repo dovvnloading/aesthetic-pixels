@@ -1,8 +1,8 @@
 # Aftertide · Plover Point
 
-A quiet surfing game set beneath a Pacific lighthouse. Paddle into the moving reef break, climb and descend its face, carve across the shoulder, and kick out. Drift mode surfs for you.
+Ride an endless Pacific swell beneath the lighthouse. The wave carries you forward from the moment you select **Start surfing**. Carve through the flagged buoys to build a streak, or follow your own line. Passing outside a pair breaks the streak and the ride continues.
 
-![Plover Point in the running game](docs/qa/plover-point/shore.jpg)
+![An endless ride at Plover Point](docs/qa/plover-point/endless.jpg)
 
 ## Play
 
@@ -13,48 +13,39 @@ npm ci
 npm run build
 ```
 
-Open **dist/index.html** in a WebGL2-capable browser. The 3D surfer, coastal paintings, soundtrack and water sounds are embedded and play offline. Each successful branch build also provides the downloadable **Aftertide-Plover-Point** artifact in GitHub Actions.
+Open **dist/index.html** in a WebGL2-capable browser. The game includes its coastal paintings, animated surfer, soundtrack and water sounds and runs offline. Branch builds also publish a downloadable **Aftertide-Plover-Point** artifact in GitHub Actions.
 
 | Input | Action |
 | --- | --- |
-| Space | Paddle out. Tap again to rest. During the return, tap to queue the next wave |
-| A / D or Left / Right | Hold to carve. Release to carry the chosen heading |
-| W / S or Up / Down | Climb toward the lip or drop down the face. In the lineup, hold W for strokes or S while paddling to head out to sea |
-| E | Kick out, including during the pop-up |
-| R | Return to the lineup and wait for the next set |
-| Esc | Pause or close a menu |
-| P / M / H | Photo mode, sound, or surf guide |
+| Start surfing, Space or Enter | Begin on the wave |
+| A / D or left / right arrow | Hold to turn, tap to adjust, release to settle onto the new line |
+| Mouse or touch | Hold either side of the water or drag across it. Phones also have dedicated left and right buttons |
+| Standard controller | A to start, left stick or D-pad to steer, Start to pause |
+| Esc, P, M, H | Pause, take a photo, toggle sound or open the controls |
 
-Click **Paddle out** to start stroking. On the right-hand break, hold A to cut back toward the foam and D to turn onto the open shoulder. These directions mirror on the left-hand break. The foam trail follows the actual path of the tail. Each new set varies the crest height and shoulder.
+New pairs appear as you surf. Roomy gates are enabled by default. A clean pass counts one gate and gives the board a small lift in speed. Distance keeps accumulating with or without gates. The pause menu shows your best manually steered streak and lets you begin a new run.
 
-With a mouse, drag across the water to carve or vertically to climb and drop. On touchscreens, use the two rail arrows with Climb or Drop, or drag on the water. With a standard controller, A paddles or queues a wave, the left stick or D-pad carves and trims, B kicks out, and Start pauses. **Next wave** brings you back outside after either a kick-out or a natural finish. Drift surfs successive sets automatically. A steering input takes control.
-
-The swell report samples the reef at the board's position. Daylight, sunset, and moonlight have individual environment paintings. Photo mode freezes the ride and saves a clean PNG. Comfort settings, volume, lighting, and preferred break direction are stored locally.
+**Drift mode** follows the flags automatically. Steer at any point to take over. The game saves your lighting, sound, preferred break, gate width and camera settings on this browser. Photo mode freezes the water and rider together and exports a clean PNG.
 
 ## Development and review
 
 ```sh
 npm run dev
 npm test
-npm run replay
 npm run build
 npx playwright install chromium
-npm run review -- --record
-npm run review:playability -- --film
+npm run review
+npm run review:playability
 ```
 
-The browser review opens the standalone release directly from disk. It exercises keyboard and emulated touch input, settings persistence, audio, photo export, offline loading, and the complete ride. The optional recording pass saves both directions. Set `BROWSER_CHANNEL=chrome` to use an installed Chrome browser and `CAPTURE_DIR` to choose an output folder.
+The browser tests start the standalone game offline from the title screen and use its shipping controls. The suite includes three consecutive misses followed by a successful gate, both breaks, touch cancellation, controller disconnect, Drift takeover, focus loss and pause. Add `-- --film` to the playability command to export the desktop input timestamps and 30 fps frames. Add `-- --distance` to follow the rendered game through the first 2,048 m ocean-origin change. Set `BROWSER_CHANNEL=chrome` to use an installed browser and `CAPTURE_DIR` to choose where evidence is saved.
 
-Use `?play=1` to start in the lineup, `?drift=1` for automatic surfing, or `?lab=1` for the replay controls. For a repeatable view, use `?tick=435&light=dusk&clean=1`. The source prototype is preserved in `prototype/`.
+Use `?play=1` for immediate play, `?drift=1` for automatic surfing, or `?tick=424&light=dusk&clean=1` for a reproducible photo. The original finite-break choreography is available in the animation lab at `?lab=1`. Run `npm run replay` for its deterministic traces. The original pixel prototype is in `prototype/`.
 
-## Design and evidence
+## Art and gameplay
 
-- [Art sources and generation prompts](docs/art-direction.md)
-- [Browser checks and gameplay recordings](docs/qa/visual-register.md)
-- [Keyboard cutback, release, return carve and second wave at normal speed](docs/qa/plover-point/playability.mp4)
-- [Deterministic surf traces](docs/qa/ride-trace.json)
-- [AGPL-3.0 license](LICENSE)
+The chase camera looks along the course. The longboard samples the changing water under both rails and the rider shifts her weight through her hips, shoulders and arms. A floating origin keeps the board, wake, foam and upcoming buoys close enough for precise rendering on long runs. [Watch an uninterrupted keyboard run at normal speed](docs/qa/plover-point/endless-surf.mp4)
 
-The 3D surfer has thirteen editable animation clips on her Meshy rig. She shifts her weight in the lineup, paddles with alternating arms, plants her hands to pop up, and bends into each rail turn. [Watch the movement](docs/qa/plover-point/surfer-motion.mp4) · [Animated character GLB](src/art/plover-surfer.glb)
+The coastal paintings, buoy and water textures were made with GPT Image. The surfer uses a GPT Image reference, a Meshy rig and thirteen editable animation clips. The soundtrack is a Suno Studio instrumental with ElevenLabs water effects. [Art sources](docs/art-direction.md) · [Animated character GLB](src/art/plover-surfer.glb) · [Gameplay verification](docs/qa/visual-register.md)
 
-The coastal paintings and foam textures were made with GPT Image. The sound button plays the Suno Studio instrumental and ElevenLabs water effects. The board simulation and the water shaders share the same analytic reef. The longboard samples water along both rails and responds to the swell, paddle strokes and weight transfers. [Watch the board comparison at normal speed](docs/qa/plover-point/board-motion.mp4). Three.js is MIT licensed. DM Sans and Instrument Serif are distributed under the SIL Open Font License.
+The game is distributed under the AGPL-3.0 license. Three.js is MIT licensed. DM Sans and Instrument Serif use the SIL Open Font License. [License](LICENSE)

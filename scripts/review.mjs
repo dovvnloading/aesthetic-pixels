@@ -26,71 +26,52 @@ function watch(page) {
 async function shot(page,name) {
   await page.screenshot({path:join(output,name+'.jpg'),quality:91});
 }
-async function waitForState(page,state) {
-  await page.waitForFunction(value=>document.querySelector('#state-label').textContent===value,state,{timeout:18000});
+const stats=page=>page.locator('#lab-output').evaluate(o=>JSON.parse(o.textContent));
+async function waitForTravel(page,threshold){
+  await page.waitForFunction(target=>JSON.parse(document.querySelector('#lab-output').textContent).distance>target,threshold,{timeout:35000});
 }
 try {
   const desktop=await browser.newContext({viewport:{width:1440,height:900},offline:true});
-  const page=await desktop.newPage();
-  watch(page);
+  const page=await desktop.newPage();watch(page);
   for(const [name,params] of [
-    ['shore','?shore=1&tick=405'],['lineup','?tick=0'],['paddle','?tick=90&clean=1'],
-    ['day','?tick=435&clean=1'],['dusk','?tick=435&clean=1&light=dusk'],['moon','?tick=435&clean=1&light=moon'],
-  ]) {await open(page,params);await shot(page,name)}
-  await open(page);
+    ['endless-shore','?shore=1&tick=405'],['endless','?tick=424'],
+    ['endless-dusk','?tick=424&clean=1&light=dusk'],['endless-moon','?tick=424&clean=1&light=moon'],
+  ]){await open(page,params);await shot(page,name)}
+  await open(page,'?telemetry=1');
   await page.locator('#swell-report').click();
-  assert.match(await page.locator('#report-crest').innerText(),/seconds/);
+  assert.match(await page.locator('#report-gate').innerText(),/\d+ m/);
   await page.keyboard.press('Escape');
-  await page.locator('#light').click();
-  await page.locator('[data-light=dusk]').click();
-  await page.keyboard.press('Escape');
-  await page.locator('#sound').click();
-  await page.locator('#sound[aria-pressed=true]').waitFor();
-  await page.locator('#start').click();
-  await page.keyboard.down('Space');await waitForState(page,'Riding the shoulder');await page.keyboard.up('Space');
-  await page.keyboard.down('a');await page.waitForTimeout(450);await page.keyboard.up('a');
-  await page.keyboard.down('d');await page.waitForTimeout(550);await page.keyboard.up('d');
-  await page.keyboard.press('Escape');
-  assert.equal(await page.locator('#pause-dialog').evaluate(d=>d.open),true);
-  await page.locator('#resume').click();
-  await page.keyboard.down('e');await waitForState(page,'Kicking out');await page.keyboard.up('e');
-  await waitForState(page,'In the lineup');
-  await page.locator('#photo').click();
-  const downloadPromise=page.waitForEvent('download');
-  await page.locator('#save-photo').click();
-  const photo=await downloadPromise;
-  assert.match(photo.suggestedFilename(),/aftertide-dusk.*\.png$/);
-  assert.equal(await photo.failure(),null);
-  await page.locator('#close-photo').click();
-  await page.locator('#settings').click();
-  await page.locator('#show-hints').uncheck({force:true});
-  await page.keyboard.press('Escape');
-  await open(page);
+  await page.locator('#light').click();await page.locator('[data-light=dusk]').click();await page.keyboard.press('Escape');
+  await page.locator('#sound').click();await page.locator('#sound[aria-pressed=true]').waitFor();
+  await page.locator('#start').click();await waitForTravel(page,25);
+  assert.equal((await stats(page)).streak,1);
+  await page.keyboard.down('a');await page.waitForFunction(()=>JSON.parse(document.querySelector('#lab-output').textContent).vx< -2);await page.keyboard.up('a');
+  await page.keyboard.down('d');await page.waitForFunction(()=>JSON.parse(document.querySelector('#lab-output').textContent).vx>2);await page.keyboard.up('d');
+  await page.keyboard.press('Escape');assert.ok(await page.locator('#pause-dialog').evaluate(d=>d.open));
+  await page.locator('#resume').click();await page.locator('#photo').click();
+  const downloadPromise=page.waitForEvent('download');await page.locator('#save-photo').click();
+  const photo=await downloadPromise;assert.match(photo.suggestedFilename(),/aftertide-dusk.*\.png$/);assert.equal(await photo.failure(),null);
+  await page.locator('#close-photo').click();await page.locator('#settings').click();
+  await page.locator('#show-hints').uncheck({force:true});await page.locator('[data-direction="-1"]').click();
+  const distance=(await stats(page)).distance;await waitForTravel(page,distance+5);
+  await open(page,'?telemetry=1');
   assert.equal(await page.locator('#light-label').innerText(),'Golden hour');
-  await page.locator('#watch').click();await waitForState(page,'Riding the shoulder');
-  assert.equal(await page.locator('#drift').getAttribute('aria-pressed'),'true');
-  async function captureLeftLineup(p, name) {
-    await p.locator('#settings').click();
-    await p.locator('[data-direction="-1"]').click();
-    await open(p,'?tick=0&light=day');
-    await shot(p,name);
-  }
-  await captureLeftLineup(page,'left-lineup');
+  await page.locator('#settings').click();
+  assert.equal(await page.locator('#show-hints').isChecked(),false);
+  assert.equal(await page.locator('[data-direction="-1"]').getAttribute('aria-pressed'),'true');
+  await page.keyboard.press('Escape');await page.locator('#watch').click();await waitForTravel(page,26);
+  assert.equal((await stats(page)).gates,1);assert.equal(await page.locator('#drift').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#surf-prompt').isVisible(),false);
+  await page.keyboard.press('ArrowRight');
+  await page.locator('#drift[aria-pressed=false]').waitFor({state:'attached'});
   await desktop.close();
 
   const mobile=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1,offline:true});
   const phone=await mobile.newPage();watch(phone);
-  await open(phone,'?shore=1&tick=405');await shot(phone,'portrait-shore');
-  await open(phone,'?tick=0');await shot(phone,'portrait-lineup');
-  await open(phone);await phone.locator('#start').tap();
-  const cdp=await mobile.newCDPSession(phone);
-  const button=await phone.locator('#touch-paddle').boundingBox();
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:button.x+button.width/2,y:button.y+button.height/2}]});
-  await waitForState(phone,'Riding the shoulder');
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await phone.locator('#touch-exit').tap();
-  await waitForState(phone,'In the lineup');
-  await captureLeftLineup(phone,'portrait-left-lineup');
+  await open(phone,'?shore=1&tick=405');await shot(phone,'endless-portrait-shore');
+  await open(phone,'?tick=424');await shot(phone,'endless-portrait');
+  await open(phone,'?telemetry=1');await phone.locator('#start').tap();await waitForTravel(phone,2);
+  await phone.locator('#touch-right').tap();await phone.waitForFunction(()=>JSON.parse(document.querySelector('#lab-output').textContent).vx>1);
   await mobile.close();
 
   if(process.argv.includes('--record')) {
@@ -111,5 +92,5 @@ try {
     }
   }
   assert.deepEqual(errors,[]);
-  console.log('Desktop, touch, offline launch, photo, lighting, sound, settings and complete rides passed.');
+  console.log('Desktop, touch, offline launch, photo, lighting, sound, settings and the endless run passed.');
 } finally {await browser.close()}
