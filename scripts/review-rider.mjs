@@ -13,33 +13,45 @@ try {
   await page.route('**/rider-review',r=>r.fulfill({contentType:'text/html',body:'<title>Rider review</title>'}));
   if(process.env.REFERENCE_GLB)await page.route('**/reference-rider.glb',route=>route.fulfill({path:resolve(process.env.REFERENCE_GLB),contentType:'model/gltf-binary'}));
   await page.goto(server.resolvedUrls.local[0]+'rider-review');
-  await page.evaluate(async ([asset,direction])=>{
+  const gameplay=process.argv.includes('--gameplay');
+  if(!gameplay)await page.evaluate(async ([asset,direction])=>{
     window.shot=await(await import('/scripts/rider-views.ts')).inspection(asset,direction);
   },[process.env.REFERENCE_GLB?'/reference-rider.glb':undefined,process.argv.includes('--left')?-1:1]);
-  if(process.argv.includes('--tissue')){
-    const draw=await page.evaluateHandle(()=>{
+  const wrists=process.argv.includes('--wrists');
+  if(gameplay){
+    const draw=await page.evaluateHandle(async()=>(await import('/scripts/gameplay-views.ts')).gameplayFrames());
+    for(const [name,start,count] of [['pop-up',195,96],['return',624,192]]){
+      for(let i=0;i<count;i++){
+        const frame=await draw.evaluate((render,tick)=>render(tick),start+i);
+        await writeFile(join(output,name+'-'+String(i).padStart(4,'0')+'.jpg'),Buffer.from(frame,'base64'));
+      }
+    }
+  }else if(wrists || process.argv.includes('--tissue')){
+    const draw=await page.evaluateHandle(wrists=>{
       const film=document.createElement('canvas');film.width=1024;film.height=350;
       const ctx=film.getContext('2d');
       return (clip,phase,clock,weights)=>{
-        for(const [i,view] of ['chest','glutes'].entries()){
+        for(const [i,view] of (wrists?['LeftHand','RightHand']:['chest','glutes']).entries()){
           ctx.drawImage(window.shot(clip,phase,view,true,weights),i*512,0,512,313);
         }
         ctx.fillStyle='#26353b';ctx.fillRect(0,313,1024,37);
         ctx.fillStyle='#f4ecdc';ctx.font='17px system-ui';
-        ctx.fillText(weights?'Ribcage and pectoral weights':'Chest',12,338);
-        ctx.fillText(weights?'Left and right gluteal weights':'Pelvis',524,338);
+        ctx.fillText(wrists?'Left wrist':weights?'Ribcage and pectoral weights':'Chest',12,338);
+        ctx.fillText(wrists?'Right wrist':weights?'Left and right gluteal weights':'Pelvis',524,338);
         if(!weights)ctx.fillText((clip==='Replay'?'Ride  ':'Lineup  ')+clock.toFixed(2)+' s',885,338);
         return film.toDataURL('image/jpeg',.96).split(',')[1];
       };
-    });
-    const still=await draw.evaluate(fn=>fn('Bind',0,0,true));
-    await writeFile(join(output,'weights.jpg'),Buffer.from(still,'base64'));
+    },wrists);
+    if(!wrists){
+      const still=await draw.evaluate(fn=>fn('Bind',0,0,true));
+      await writeFile(join(output,'weights.jpg'),Buffer.from(still,'base64'));
+    }
     const idle=process.argv.includes('--left')?'LineupLeft':'LineupRight';
-    for(let i=0;i<=630;i++){
+    for(let i=0;i<(wrists?420:631);i++){
       const lineup=i>=420,time=(lineup?i-420:i)/30;
       const frame=await draw.evaluate((fn,[clip,phase,t])=>fn(clip,phase,t,false),
         [lineup?idle:'Replay',lineup?time/7:2*i,time]);
-      await writeFile(join(output,'body-'+String(i).padStart(4,'0')+'.jpg'),Buffer.from(frame,'base64'));
+      await writeFile(join(output,(wrists?'wrists-':'body-')+String(i).padStart(4,'0')+'.jpg'),Buffer.from(frame,'base64'));
     }
   }else if(process.argv.includes('--motion')){
     const movie=await page.evaluateHandle(()=>{

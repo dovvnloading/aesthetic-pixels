@@ -1,7 +1,8 @@
 // Bake the board-space choreography onto the existing Meshy skin. Run with Node.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Bone, Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
-import { bindTissue } from './tissue-skin.mjs';
+import { bindTissue,preserveProfiles } from './tissue-skin.mjs';
+import { bindWrists } from './wrist-skin.mjs';
 import { tissueMotion } from './tissue-motion.mjs';
 import { refineHips } from './hip-skin.mjs';
 import { refineAnkles } from './ankle-skin.mjs';
@@ -22,7 +23,9 @@ const nodes = gltf.nodes.map(node=>{
   return bone;
 });
 gltf.nodes.forEach((n,i)=>n.children?.forEach(j=>nodes[i].add(nodes[j])));
-const sourceBin=bindTissue(gltf,hipBin,nodes);
+const tissueBin=bindTissue(gltf,hipBin,nodes);
+preserveProfiles(gltf,tissueBin);
+const sourceBin=bindWrists(gltf,tissueBin,nodes);
 const bones = new Map(gltf.skins[0].joints.map(i=>[nodes[i].name,nodes[i]]));
 const v = xyz => new Vector3(...xyz);
 const pos = b => b.getWorldPosition(new Vector3());
@@ -165,13 +168,55 @@ function offset(bone,delta) {
 function poseHand(arm,fingertip,direction,palmLoad) {
   arm.c.quaternion.copy(bind.get(arm.c.name).local);
   aim(arm.c,fingertip,direction);
-  if(!palmLoad)return;
-  const sign=arm.c.name.startsWith('Left')?1:-1;
-  const rest=bind.get(arm.c.name);
-  const axis=bind.get(fingertip.name).point.clone().sub(rest.point);
-  const handBasis=basis(axis,new Vector3(sign*.91,.35,.22));
-  const planted=basis(direction,new Vector3(0,1,0)).multiply(handBasis.invert()).multiply(rest.world);
-  turn(arm.c,rot(arm.c).slerp(planted,palmLoad));
+  const side=arm.c.name.startsWith('Left')?'Left':'Right';
+  const rest=bind.get(arm.c.name),axis=bind.get(fingertip.name).point.clone().sub(rest.point).normalize();
+  const palmNormal=side==='Left'?new Vector3(.910,.328,.255):new Vector3(-.925,.333,.185);
+  const dorsal=palmNormal.clone().addScaledVector(axis,-axis.dot(palmNormal)).normalize();
+  let wanted=rot(arm.c);
+  if(palmLoad){
+    const flat=direction.clone();flat.y=0;
+    const palmAxis=axis.clone().addScaledVector(palmNormal,-axis.dot(palmNormal));
+    const planted=basis(direction,new Vector3(0,1,0)).multiply(basis(axis,dorsal).invert());
+    const level=basis(flat,new Vector3(0,1,0)).multiply(basis(palmAxis,palmNormal).invert());
+    planted.slerp(level,arm.seatedLoad).multiply(rest.world);
+    wanted.slerp(planted,palmLoad);
+  }
+  const fore=rot(arm.b).multiply(bind.get(arm.b.name).world.clone().invert());
+  wanted.multiply(rest.world.clone().invert());
+  const shaft=rest.point.clone().sub(bind.get(arm.b.name).point).normalize();
+  const relative=fore.clone().invert().multiply(wanted);
+  if(relative.w<0)relative.set(-relative.x,-relative.y,-relative.z,-relative.w);
+  const roll=2*Math.atan2(relative.x*shaft.x+relative.y*shaft.y+relative.z*shaft.z,relative.w);
+  const dt=arm.bakeDt;
+  let twist=MathUtils.clamp(roll,-1.34,1.34);
+  if(dt)twist=arm.lastRoll+MathUtils.clamp(twist-arm.lastRoll,-dt*10,dt*10);
+  arm.nextRoll=twist;
+  const rolled=fore.clone().multiply(new Quaternion().setFromAxisAngle(shaft,twist));
+  // Resolve flexion and radial deviation in the rolled forearm frame. The palm
+  // can extend to brace on the deck without folding sideways at the thumb.
+  const target=axis.clone().applyQuaternion(wanted).applyQuaternion(rolled.clone().invert());
+  const lateral=axis.clone().cross(dorsal).normalize();
+  const yaw=MathUtils.clamp(Math.asin(MathUtils.clamp(target.dot(lateral),-1,1)),-.49,.49);
+  const pitch=MathUtils.clamp(Math.atan2(target.dot(dorsal),target.dot(axis)),-.78,.95);
+  const heading=axis.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(dorsal,Math.sin(pitch))
+    .multiplyScalar(Math.cos(yaw)).addScaledVector(lateral,Math.sin(yaw));
+  const bend=new Quaternion().setFromUnitVectors(axis,heading);
+  arm.nextBend=dt?arm.lastBend.clone().rotateTowards(bend,dt*12):bend;
+  turn(bones.get(side+'ForearmTwist'),rolled.clone().multiply(bind.get(side+'ForearmTwist').world));
+  const rotation=rolled.clone().multiply(arm.nextBend).slerp(wanted,palmLoad);
+  turn(bones.get(side+'WristFlex'),rolled.clone().slerp(rotation,.34).multiply(bind.get(side+'WristFlex').world));
+  turn(bones.get(side+'PalmHeel'),rolled.slerp(rotation,.68).multiply(bind.get(side+'PalmHeel').world));
+  turn(arm.c,rotation.multiply(rest.world));
+}
+function fitPalm(side,arm,fingertip,direction,pole,load){
+  for(let i=0;i<5;i++){
+    support.update();
+    const gap=Math.min(support.clearance(side+'Hand'),support.clearance(side+'PalmHeel'));
+    if(!Number.isFinite(gap) || Math.abs(gap-.001)<.0003)break;
+    const wrist=pos(arm.c);wrist.y-=load*(gap-.001);
+    solve(arm,wrist.toArray(),pole,undefined,true);
+    poseHand(arm,fingertip,direction,load);
+  }
 }
 function poseHip(side,leg){
   const pelvis=rot(hips).multiply(bind.get('Hips').world.clone().invert());
@@ -256,29 +301,46 @@ function apply(p,fitting=false,lag) {
       poseAnkle(side,leg,rotation,loose,dangling);
     }
     leg.lastTwist=leg.nextTwist;leg.lastAnkle=leg.nextAnkle;
-    solve(arm,p[side+'Hand'],p[side+'Elbow']);
+    const seatedLoad=p.seat?.[side==='Left'?0:1]??0;
+    const sign=side==='Left'?1:-1;
+    // The scapula rotates up and protracts with a reaching arm. Keep the
+    // humerus outside the raised chest contour when the IK chain straightens.
+    const spine=bones.get('Spine01'),rest=bind.get(spine.name);
+    const chestFrame=rot(spine).multiply(rest.world.clone().invert());
+    const shoulderRest=bind.get(side+'Arm').point;
+    const reach=v(p[side+'Hand']).sub(pos(spine)).applyQuaternion(chestFrame.clone().invert())
+      .add(rest.point).sub(shoulderRest);
+    const forward=MathUtils.smootherstep(reach.z,.015,.26);
+    const raised=MathUtils.smootherstep(reach.y,-.12,.18);
+    const reachLoad=Math.max(forward,raised);
+    offset(side+'Shoulder',[0,sign*(.10*seatedLoad-.23*forward),sign*(.32*reachLoad-.31*seatedLoad)]);
+    const outward=new Vector3(sign,0,0).applyQuaternion(chestFrame);
+    const separation=reach.x*sign/Math.max(.15,reach.length());
+    const widen=Math.max(0,.26-separation)*Math.min(.55,reach.length())*reachLoad;
+    const handGoal=v(p[side+'Hand']).addScaledVector(outward,widen);
+    arm.bakeDt=sampleInterval;
+    solve(arm,handGoal.toArray(),p[side+'Elbow']);
     const fingertip=bones.get(side+'Hand_End'),direction=v(p[side+'Fingers']);
-    const palm=p.seat?.[side==='Left'?0:1]??0;
+    const nominal=p[side+'Hand'];
+    const brace=(1-MathUtils.smootherstep(nominal[1],.075,.16))*(1-MathUtils.smootherstep(Math.abs(nominal[0]),.21,.32));
+    arm.seatedLoad=seatedLoad;
+    const palm=Math.max(arm.seatedLoad,brace);
     poseHand(arm,fingertip,direction,palm);
-    if(palm>.001) {
-      // The rear palm bears weight with the pelvis. Correct the wrist, so a long
-      // finger touching the deck can never lift the entire seat off the board.
-      const dt=sampleInterval;sampleInterval=0;
-      for(let i=0;i<3;i++){
-        support.update();
-        const gap=support.clearance(side+'Hand');
-        if(!Number.isFinite(gap) || Math.abs(gap-.002)<.0005)break;
-        const wrist=pos(arm.c);wrist.y-=palm*(gap-.002);
-        solve(arm,wrist.toArray(),p[side+'Elbow']);
-        poseHand(arm,fingertip,direction,palm);
-      }
-      sampleInterval=dt;
-    }
+    if(palm>.001)fitPalm(side,arm,fingertip,direction,p[side+'Elbow'],palm);
+    arm.lastRoll=arm.nextRoll;arm.lastBend=arm.nextBend;
   }
   tissue.apply(p,lag);support.update();
   // Seat each authored frame on its lowest inboard patch. A submerged paddle
   // blade clears the rail horizontally and therefore cannot lift the rider.
-  if(!fitting)hips.position.y+=.0006-support.clearance();
+  if(!fitting){
+    hips.position.y+=.0006-support.clearance();
+    // Align the bearing palm to the final deck height after seating the hips.
+    // Both the wrist pivot and the palm plane must agree with the loaded pose.
+    for(const {side,arm} of limbs){
+      const load=p.seat?.[side==='Left'?0:1]??0;
+      if(load>.001)fitPalm(side,arm,bones.get(side+'Hand_End'),v(p[side+'Fingers']),p[side+'Elbow'],load);
+    }
+  }
 }
 
 const original=gltf.asset.extras?.aftertideBindData;
@@ -306,15 +368,18 @@ const primitive=gltf.meshes[0].primitives[0];
 const seats=correctivePoses.map(p=>p.sit);
 const shapes=['sit','fold','gather','perch','transfer'].flatMap(key=>correctivePoses.map(p=>({
   name:({sit:'Seated',fold:'Folded',gather:'Gathered',perch:'Perched',transfer:'Transfer'})[key]+p.side,
-  pose:key==='sit'?p.lowSeat:p[key],seated:key==='sit'?p.side:undefined
+  pose:p[key],seated:key==='sit'?p.side:undefined
 })));
 shapes.push({name:'StepOut',pose:correctivePoses[0].stepOut},{name:'Lowered',pose:correctivePoses[0].lowered});
-shapes.push(...correctivePoses.map(p=>({name:'ShiftedSeat'+p.side,pose:p.highSeat,seated:p.side})));
+for(const [key,label] of [['lowSeat','LowSeat'],['highSeat','HighSeat']]){
+  shapes.push(...correctivePoses.map(p=>({name:label+p.side,pose:p[key],seated:p.side})));
+}
 function shapeWeights(p){
   const seat=p.seat??[0,0];
-  const shifted=seats.map((sit,i)=>seat[i]*MathUtils.clamp(.5+((p.balance?.[0]??0)-sit.balance[0])/(2*seatedShift),0,1));
-  return [...seat.map((w,i)=>w-shifted[i]),...(p.fold??[0,0]),...(p.gather??[0,0]),...(p.perch??[0,0]),
-    ...(p.transfer??[0,0]),p.step?.[0]??0,p.crouch?.[0]??0,...shifted];
+  const shift=seats.map(sit=>MathUtils.clamp(((p.balance?.[0]??0)-sit.balance[0])/seatedShift,-1,1));
+  const low=seat.map((w,i)=>w*Math.max(0,-shift[i])),high=seat.map((w,i)=>w*Math.max(0,shift[i]));
+  return [...seat.map((w,i)=>w-low[i]-high[i]),...(p.fold??[0,0]),...(p.gather??[0,0]),...(p.perch??[0,0]),
+    ...(p.transfer??[0,0]),p.step?.[0]??0,p.crouch?.[0]??0,...low,...high];
 }
 function morphAccessor(data){
   const indices=[],values=[],min=[0,0,0],max=[0,0,0];
@@ -360,7 +425,7 @@ for(const {name,seconds,pose} of choreography) {
     record(nodes.find(n=>n.name==='Mesh0'),'weights',shapeWeights(p));
     record(hips,'translation',hips.position.toArray());
     for(const b of bones.values()){
-      if((!b.children.length && !/CalfTwist|AnkleFlex|HipFlex|ThighSwing/.test(b.name)) || b.name.endsWith('Shoulder') || b.name.endsWith('ToeBase'))continue;
+      if((!b.children.length && !/CalfTwist|AnkleFlex|HipFlex|ThighSwing|ForearmTwist|WristFlex|PalmHeel/.test(b.name)) || b.name.endsWith('ToeBase'))continue;
       record(b,'rotation',b.quaternion.toArray());
     }
   }

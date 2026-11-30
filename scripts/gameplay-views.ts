@@ -1,0 +1,30 @@
+import {CoastalRenderer} from '../src/render/renderer.ts';
+import {loadSurfer} from '../src/render/surfer.ts';
+import {loadPaintings} from '../src/render/paint.ts';
+import {SurfSimulation} from '../src/sim/surf.ts';
+import {replayInput} from '../src/qa/lab.ts';
+
+// Render every simulation tick with the production camera. The capture clock
+// stays at 60 fps even if the recording machine needs longer to draw a frame.
+export async function gameplayFrames(){
+  const [paintings,surfer]=await Promise.all([loadPaintings(),loadSurfer()]);
+  const canvas=document.createElement('canvas');
+  canvas.style.width='1600px';canvas.style.height='900px';
+  document.body.append(canvas);
+  const renderer=new CoastalRenderer(canvas,paintings,surfer),sim=new SurfSimulation(1);
+  const film=document.createElement('canvas');film.width=canvas.width;film.height=canvas.height;
+  const context=film.getContext('2d')!;
+  let tick=0;
+  renderer.render(sim.state,0);
+  return (target:number)=>{
+    while(tick<target){
+      sim.step(replayInput(tick,1),1/60);
+      renderer.render(sim.state,1/60);tick++;
+    }
+    context.drawImage(canvas,0,0);
+    context.fillStyle='rgba(18,42,46,.72)';context.fillRect(22,film.height-55,155,33);
+    context.font='17px system-ui';context.fillStyle='#fff6de';
+    context.fillText('00:'+String(Math.floor(tick/60)).padStart(2,'0')+'.'+String(Math.floor((tick%60)*100/60)).padStart(2,'0')+'     1×',34,film.height-32);
+    return film.toDataURL('image/jpeg',.95).split(',')[1];
+  };
+}

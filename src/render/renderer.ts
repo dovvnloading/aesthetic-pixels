@@ -81,8 +81,10 @@ export class CoastalRenderer {
     const advance=reset?1:smooth(2.8,delta>0?dt:0);
     const u=this.sea.uniforms;
     const portrait=this.width/this.height<.86;
-    const distance=portrait?17.9:15.4;
-    const azimuth=-1.10*s.breakDirection;
+    const wideDistance=portrait?17.9:15.4;
+    const distance=options.intro?wideDistance:portrait?12.9:9.35;
+    // Look along the shoulder so the retreating crest cannot mask the rider.
+    const azimuth=(options.intro?-1.10:-1.68)*s.breakDirection;
     const anchor=options.intro?(portrait?.44:.60):.5;
     const left=(anchor-.5)*distance*2*tangent*this.camera.aspect;
     const lead=options.reducedMotion?0:Math.min(s.vx*.14,.6);
@@ -90,7 +92,7 @@ export class CoastalRenderer {
     const targetZ=s.z+left*Math.sin(azimuth);
     this.anchor.x+=(targetX-this.anchor.x)*advance;
     this.anchor.y+=(targetZ-this.anchor.y)*advance;
-    const y=3.04+(this.angle-38)*.064+(options.reducedMotion?0:s.y*.46);
+    const y=(3.04+(this.angle-38)*.064)*distance/wideDistance+(options.reducedMotion?0:s.y*(options.intro?.46:.86));
     this.focalHeight+=(y-this.focalHeight)*advance;
     this.desired.set(this.anchor.x+Math.sin(azimuth)*distance,this.focalHeight,this.anchor.y+Math.cos(azimuth)*distance);
     this.lookAt.set(this.anchor.x,this.focalHeight,this.anchor.y);

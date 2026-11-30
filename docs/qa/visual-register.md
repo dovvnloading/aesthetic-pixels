@@ -2,7 +2,7 @@
 
 ## Gameplay captures
 
-The screenshots and recordings below come from the running WebGL game. The source and captures ship together in this revision.
+The screenshots and recordings below come from the running WebGL game. The gameplay captures use the current build. Earlier close-ups document the individual contact and skinning corrections.
 
 | Scene | Capture |
 | --- | --- |
@@ -12,8 +12,10 @@ The screenshots and recordings below come from the running WebGL game. The sourc
 | Matched ride | [Daylight](plover-point/day.jpg) · [Sunset](plover-point/dusk.jpg) · [Moonlight](plover-point/moon.jpg) |
 | Seat contact | [Gameplay comparison and inspection cameras](plover-point/seated-contact.jpg) |
 | Ankle deformation | [Before and after](plover-point/ankle-comparison.jpg) and [tracked close-ups through a full ride](plover-point/ankle-motion.mp4) |
-| Return to the lineup at 00:12 | [Matched frame](plover-point/hip-comparison.jpg) and [the transition at half speed](plover-point/hip-motion.mp4) |
+| Return to the lineup at 00:12 | [Current gameplay camera at normal speed, 60 fps](plover-point/lineup-transition.mp4) and [earlier hip correction at half speed](plover-point/hip-motion.mp4) |
 | Chest and gluteal skinning | [Imported skin weights](plover-point/body-weights.jpg) and [textured motion through a ride and a breathing cycle](plover-point/body-motion.mp4) |
+| Pop-up | [Default gameplay camera at normal speed, 60 fps](plover-point/pop-up.mp4) |
+| Wrist deformation | [Left and right wrists through the ride at normal speed](plover-point/wrist-motion.mp4) |
 | Moving contacts | [Board and rider close-ups](plover-point/board-contact.jpg) |
 | Character animation | [14-second close-up with stereo game audio](plover-point/surfer-motion.mp4), cropped from a 2048 � 1152 gameplay recording. |
 | Complete rides | [Right-hand break](plover-point/right-ride.webm) · [Left-hand break](plover-point/left-ride.webm) |
@@ -34,13 +36,17 @@ The ankle cameras follow the left and right feet at the same simulation ticks as
 
 The bow and tail inspection cameras follow the pelvis during recovery. Run `node scripts/review-rider.mjs --hips` for the right-hand break and add `--left` for the mirrored route. At tick 720, the 95th percentile of waistband edge stretch fell from 47% to 14% relative to the standing mesh. The rig uses separate rotation controls for the pelvis and thighs, with corrective shapes for the compressed front hip and back of the knee. The rider shifts weight to the lead foot before stepping over the rail.
 
-The tissue review uses the exported joint weights. The ribcage expands during inhalation, each pectoral follows its shoulder during a stroke, and each glute responds to hip extension and seated load. A damped spring follows the acceleration of each attachment during the pop-up. The baker stores the result in the GLB. Run `node scripts/review-rider.mjs --tissue` for the weight map and real-time frame sequence. The first fourteen seconds match the ride clock. A seven-second seated breathing loop follows.
+The chest and upper glutes move in their attachment frames. The ribcage carries inhalation, the shoulder blades rotate with reach, and the lower glute surface compresses on the deck. A damped spring responds to the acceleration of each attachment in board space. The baker stores that motion in the GLB. Run `node scripts/review-rider.mjs --tissue` for the weight map, fourteen-second ride and seven-second breathing loop.
+
+The wrist pivots sit inside the narrowest part of the mesh. Forearm roll, wrist flexion and the heel of each palm distribute rotation across successive rings. The planted palm follows the camber after the hips take the load. Use `--wrists` for paired close-ups and `--gameplay` to render the pop-up and return through the default camera, one frame per simulation tick. The return runs from 00:10.40 to 00:13.60 at 60 fps.
 
 ## Executed checks
 
 - The 60 Hz simulation tests cover catch timing, paddle power, rail turns, recovery, mirrored directions, framerate independence and the next wave set. The full suite also exercises preferences and prototype preservation.
 - The character tests compare the skinned surface of the exported GLB with triangles of the rendered longboard between animation keys. Separate checks track the rear and center seam of the shorts through both idle loops, entering and interrupting strokes, ankle drift, loop seams and frozen photo frames. Twenty-four fabric samples stay within 2.5 mm of the deck through both idle loops and span more than 28 cm across the deck and 12 cm along it. The recovery test checks for thigh triangles crossing the waistband and limits fabric stretch on both breaks.
-- The tissue test compares the same mesh with the five new controls animated and at rest, with identical limb poses and corrective shapes. During the seated cycle, strongly weighted chest vertices travel 18-20 mm relative to the original skeleton and gluteal vertices about 5 mm. Gluteal excursion during the flutter kick is approximately 8 mm. Blender imported all five named vertex groups. Triangle checks sampled 162 frames per break for chest-to-arm and glute-to-limb crossings.
+- The tissue test compares the animated surface with the same limb poses and the five tissue controls at rest. The strongly weighted patches have about 3 cm of secondary excursion during the pop-up. On the return, the chest travels about 5 cm and the upper glutes about 4 cm, measured peak to peak in the attachment frame. Separate tests compare the projected depth of the outermost material points with their bind depth on both sides.
+- The wrist test tracks six material cross-sections per hand across all thirteen clips, checks adjacent rotation keys, and checks the return to idle. The contact test measures the palm heel and hand against the rendered deck on both breaks.
+- Blender imported the 47-joint skin. Across 162 sampled replay poses on each break, the checked chest and arm triangles and the checked glute and limb triangles stayed clear.
 - Both gameplay recordings include the stereo game mix with the Studio score and reactive water effects.
 - Both deterministic recorded routes contain a catch, a pop-up, two steering reversals, a kick-out, recovery and a return to the lineup. The recorded scripts each completed one ride. The corresponding simulation trace measured 27.59 m down the line.
 - Playwright opened the self-contained production HTML directly from disk with networking disabled. The desktop path exercised actual keyboard controls, audio activation, lighting and settings persistence, pause, photo export and Drift.

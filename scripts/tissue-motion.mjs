@@ -32,7 +32,7 @@ export function tissueMotion(bones) {
       }));
     });
     for(const name of dynamic){
-      const chest=name.endsWith('Pectoral'),frequency=chest?3.05:3.85,damping=chest?.76:.86;
+      const chest=name.endsWith('Pectoral'),frequency=chest?2.55:2.95,damping=chest?.63:.70;
       const omega=2*Math.PI*frequency,offset=new Vector3(),velocity=new Vector3(),drive=new Vector3();
       const force=new Vector3(),steps=Math.ceil(dt*240),h=dt/steps;
       // Warm up a complete cycle so the loop seam retains velocity.
@@ -41,7 +41,7 @@ export function tissueMotion(bones) {
         const prev=loop?(j-1+last)%last:Math.max(0,j-1);
         const next=loop?(j+1)%last:Math.min(last,j+1);
         drive.copy(samples[prev][name].p).add(samples[next][name].p).addScaledVector(at.p,-2)
-          .multiplyScalar(-1/(dt*dt)).applyQuaternion(at.inverse).clampLength(0,chest?14:16);
+          .multiplyScalar(-1/(dt*dt)).clampLength(0,chest?17:18);
         if(!loop && (j===0||j===last))drive.setScalar(0);
         for(let k=0;k<steps;k++){
           force.copy(drive).addScaledVector(offset,-omega*omega).addScaledVector(velocity,-2*damping*omega);
@@ -49,8 +49,8 @@ export function tissueMotion(bones) {
         }
         if(i>=0){
           const envelope=loop?1:smooth(Math.min(j,last-j)*dt,0,.095);
-          const limit=chest?.024:.019,length=offset.length();
-          keys[j][name]=offset.clone().multiplyScalar(envelope*(length?limit*Math.tanh(length/limit)/length:1));
+          const limit=chest?.036:.030,length=offset.length();
+          keys[j][name]=offset.clone().applyQuaternion(at.inverse).multiplyScalar(envelope*(length?limit*Math.tanh(length/limit)/length:1));
         }
       }
       if(loop)keys[last][name]=keys[0][name].clone();
@@ -63,8 +63,8 @@ export function tissueMotion(bones) {
     const rib=bones.get('Ribcage'),breath=p.breath?.[0]??0;
     const prone=smooth(p.pelvis[0],.84,1.44)*(1-smooth(p.hips[1],.11,.25));
     // Bucket-handle expansion at the sides and elevation of the sternum.
-    rib.scale.set(1+.035*breath,1+.012*breath,1+.047*breath*(1-.72*prone));
-    move(rib,0,.0045*breath,.004*breath*(1-prone));
+    rib.scale.set(1+.035*breath,1+.012*breath,1+.019*breath*(1-.72*prone));
+    move(rib,0,.0070*breath,.0015*breath*(1-prone));
     for(const side of sides){
       const sign=side==='Left'?1:-1,chest=bones.get(side+'Pectoral'),glute=bones.get(side+'Glute');
       const arm=bones.get(side+'Arm'),femur=bones.get(side+'UpLeg');
@@ -74,13 +74,15 @@ export function tissueMotion(bones) {
         .applyQuaternion(glute.getWorldQuaternion(new Quaternion()).invert());
       const reach=MathUtils.clamp(upper.z,-1,1),adduct=MathUtils.clamp(-upper.x*sign,-1,1);
       const c=lag[chest.name]??new Vector3(),g=lag[glute.name]??new Vector3();
-      const gravity=new Vector3(0,-1,0).applyQuaternion(rib.getWorldQuaternion(new Quaternion()).invert());
-      // The chest follows humeral reach and spreads against the board in prone.
-      // Limit displacement normal to the deck as the chest takes support.
-      move(chest,sign*(.007*reach+.008*prone)+c.x+.008*gravity.x,
-        .010*reach+.004*adduct+.0035*breath+.010*gravity.y+c.y,
-        .006*adduct-.015*prone+.008*gravity.z+c.z*(1-.84*prone));
-      chest.scale.set(1+.043*prone+.018*adduct,1+.030*reach,1-.070*prone-.016*reach);
+      // Transport the sculpt with the rib wall. Secondary movement is primarily
+      // tangential; the attachment supports the forward projection of the bust.
+      const normalLag=.0035*Math.tanh(c.z/.016);
+      move(chest,sign*(.004*reach+.002*prone)+c.x,
+        .010*reach+.004*adduct+.0055*breath+c.y,
+        .0015*adduct+.001*breath+normalLag);
+      // Breathing expands the ribs underneath the chest. Cancel the inherited
+      // stretch on the outer mass so exhaling does not shrink its volume.
+      chest.scale.set(1/rib.scale.x,1/rib.scale.y,1/rib.scale.z);
       const weightShift=p.balance?.[0]??0;
       const loaded=pressure*(.75+sign*.25*weightShift);
       const flex=smooth(thigh.z,-.12,.95);
@@ -89,11 +91,11 @@ export function tissueMotion(bones) {
       const stabilize=(1-pressure)*smooth(p.hips[1],.18,.49)*(.58+sign*.42*weightShift);
       // Gluteal tissue widens about the lower attachment as a cheek takes load.
       // The free upper mass follows changes in femur angle and pelvis velocity.
-      move(glute,sign*(.014*loaded+.004*stabilize)+g.x,
-        .006*flex*(1-pressure)+.006*kick+g.y*(1-.94*pressure),
-        -.009*stabilize-.009*kick-.014*loaded-.004*flex+g.z*(1-.63*pressure));
-      const height=1-.16*loaded+.025*stabilize-.050*kick;
-      const width=1+.096*loaded+.040*stabilize+.036*kick;
+      move(glute,sign*(.012*loaded+.004*stabilize)+g.x,
+        .006*flex*(1-pressure)+.009*kick+g.y*(1-.94*pressure),
+        -.003*stabilize-.004*kick-.002*loaded-.002*flex+.0045*Math.tanh(g.z/.016));
+      const height=1-.080*loaded+.015*stabilize-.035*kick;
+      const width=1+.062*loaded+.027*stabilize+.028*kick;
       glute.scale.set(width,height,(1+.035*stabilize)/(height*width));
     }
   }

@@ -62,6 +62,19 @@ test('both seated poses keep a broad patch of the rear shorts on the rendered de
   }
 });
 
+test('the rear palm bears on the deck throughout each seated cycle',async()=>{
+  const {animator,measure}=await rig(),state=new SurfSimulation().state;
+  for(const direction of [1,-1] as const){
+    const side=direction===1?'Left':'Right';state.breakDirection=direction;
+    for(let i=0;i<=84;i++){
+      state.time=7*i/84;animator.update(state);
+      const gaps=measure(),heel=gaps[side+'PalmHeel'].gap,hand=gaps[side+'Hand'].gap;
+      assert.ok(heel>-.0008 && heel<.004 && hand>-.0008 && hand<.006,
+        side+' seated palm clearance '+heel+' / '+hand);
+    }
+  }
+});
+
 test('entering and interrupting a stroke recovers over the rail before the palms plant',async()=>{
   const {animator,measure}=await rig(),s=new SurfSimulation().state;
   function sample(mode:typeof s.mode,t:number,time:number,mount:number){

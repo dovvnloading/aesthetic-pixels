@@ -44,7 +44,10 @@ export function hipSurface(vertices,triangles) {
       }
       // Keep the waist and the lowest thigh rings attached to their controls.
       const marginal=Math.max(0,(.402-p.rest.y)/.077,(p.rest.y-.925)/.081);
-      p.anchor=p.sum*(.011+3*marginal**2);
+      const {x,y,z}=p.rest;
+      const pad=MathUtils.smootherstep(y,.81,.858)*(1-MathUtils.smootherstep(y,.938,.99))
+        *(1-MathUtils.smootherstep(z,-.055,.008))*MathUtils.smootherstep(Math.abs(x),.012,.047);
+      p.anchor=p.sum*(.011+3*marginal**2+1.6*pad);
     }
     for(let iteration=0;iteration<95;iteration++){
       for(const p of affected){

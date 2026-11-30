@@ -71,3 +71,40 @@ test('chest and glute surfaces deform independently of the rigid skeleton during
     action.stop();
   }
 });
+
+test('the chest and upper glutes retain their bind profile through pop-up and seated loading',async()=>{
+  const {scene,mesh,rider,animations}=await contactRig(),mixer=new AnimationMixer(scene);
+  const vertices=mesh.geometry.attributes.position,point=new Vector3();
+  const samples=[];
+  for(const side of [-1,1])for(const chest of [true,false]){
+    const bone=mesh.skeleton.getBoneByName(chest?'Spine01':'Hips')!;
+    const inverseBind=mesh.skeleton.boneInverses[mesh.skeleton.bones.indexOf(bone)];
+    const anchor=chest?.066:-.034,sign=chest?1:-1,patch=[];
+    for(let i=0;i<vertices.count;i++){
+      const {x,y,z}=point.fromBufferAttribute(vertices,i);
+      if(chest?x*side>.011 && x*side<.158 && y>1.153 && y<1.296 && z>.074:
+        x*side>.013 && x*side<.161 && y>.831 && y<.961 && z<-.045)patch.push(i);
+    }
+    // Carry the same ten outermost bind vertices through every pose. Measure
+    // projection along the attachment normal in the moving rib or pelvis frame.
+    const ids=patch.sort((a,b)=>sign*(vertices.getZ(b)-vertices.getZ(a))).slice(0,10);
+    assert.equal(ids.length,10);
+    const depth=ids.reduce((sum,i)=>sum+sign*(vertices.getZ(i)-anchor),0);
+    samples.push({chest,ratio(){
+      const local=bone.matrixWorld.clone().multiply(inverseBind).invert().multiply(mesh.matrixWorld);
+      return ids.reduce((sum,i)=>sum+sign*(mesh.getVertexPosition(i,point).applyMatrix4(local).z-anchor),0)/depth;
+    }});
+  }
+  for(const clip of animations.filter(c=>/Lineup|PopUp|Settle/.test(c.name))){
+    const action=mixer.clipAction(clip).play();action.paused=true;
+    for(let i=0;i<=90;i++){
+      action.time=clip.duration*i/90;mixer.update(0);rider.updateMatrixWorld(true);
+      for(const s of samples){
+        const ratio=s.ratio();
+        assert.ok(s.chest?ratio>.94 && ratio<1.06:ratio>.92 && ratio<1.14,
+          clip.name+' '+(s.chest?'chest':'glute')+' depth ratio '+ratio+' at '+action.time);
+      }
+    }
+    action.stop();
+  }
+});

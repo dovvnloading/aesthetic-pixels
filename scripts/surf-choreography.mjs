@@ -35,7 +35,7 @@ function seated(t,d) {
   const sway=Math.sin(t*tau/7), glance=Math.sin(t*tau/7-.4);
   const p={
     breath:[respiration(t/3.5)],balance:[d*.38+seatedShift*sway],
-    seat:d===1?[1,0]:[0,1], hips:[-d*.096+.016*sway,0,-.273+.004*d*sway],
+    seat:d===1?[1,0]:[0,1], hips:[-d*.096+.016*sway,-.010,-.273+.004*d*sway],
     // Euler angles in YXZ order, stored as [pitch,yaw,roll].
     pelvis:[-.14+.018*d*sway,-.22*d+.025*sway,.025*d-.038*sway],
     chest:[.075-.041*sway,.13*d*glance,-.038*sway],
@@ -47,8 +47,8 @@ function seated(t,d) {
     p[side+'Sole']=[near?.45:-.79,sign*.09,0];
     p[side+'FreeAnkle']=[near?1:0];
     p[side+'Knee']=near?[sign*.7,.07,.78]:[sign*.22,1,.38];
-    p[side+'Hand']=near?[sign*.274,.271+.004*sway,-.080]:[sign*.118,.067,-.365];
-    p[side+'Fingers']=near?[sign*.36,-.55,.72]:[sign*.29,-.23,-.93];
+    p[side+'Hand']=near?[sign*.274,.271+.004*sway,-.080]:[sign*(d<0?.184:.141),.061,-.403];
+    p[side+'Fingers']=near?[sign*.36,-.55,.72]:[sign*.72,-.16,.68];
     p[side+'Elbow']=[sign*.7,-.38,-.70];
   }
   return p;
@@ -200,7 +200,7 @@ export const correctivePoses=[];
 export const choreography=[
   {name:'Paddle',seconds:PADDLE_CYCLE_SECONDS,pose:t=>paddle(t%1)},
   {name:'Catch',seconds:.20,pose:t=>blend(glide,prone,smooth(t,0,1))},
-  {name:'PopUp',seconds:.8,pose:pop},
+  {name:'PopUp',seconds:.8,pose:t=>pop(Math.min(t/.87,1))},
   {name:'Trim',seconds:3.2,pose:t=>ride(t)},
   {name:'CarveLeft',seconds:3.2,pose:t=>ride(t,-1)},
   {name:'CarveRight',seconds:3.2,pose:t=>ride(t,1)},
@@ -253,9 +253,10 @@ for(const d of [1,-1]) {
   perch[far+'Foot']=d===1?[.104,.11,.449]:[-.31,.104,.452];
   perch[near+'Knee']=[-d*.65,.14,.8];perch[far+'Knee']=[d*.42,.75,.75];
   perch[near+'Hand']=[-d*.402,.441,.005];perch[far+'Hand']=[d*.233,.213,-.319];
-  perch[far+'Fingers']=[d*.31,-.25,-.92];
+  perch[far+'Fingers']=[d*.69,-.43,.58];
   perch.seat=[0,0];perch.perch=weights;
-  function settle(t) {
+  function settle(time) {
+    const t=Math.min(time+.14*smooth(time,.67,.86),1);
     const p=sequence(t,[[0,lowered],[.33,stepOut],[.67,perch],[1,sit]]);
     p.hips[1]+=.075*Math.sin(Math.PI*smooth(t,.33,.67))**2;
     const reach=Math.sin(Math.PI*smooth(t,.06,1));
@@ -273,6 +274,12 @@ for(const d of [1,-1]) {
       p.perch=p.perch.map(value=>value*(1-w));
       p.transfer=weights.map(value=>value*w);
     }
+    // Plant the hips first. The sternum and head travel over the supporting
+    // hand and return upright a beat later, giving the tissue time to rebound.
+    const catchWeight=smooth(time,.65,.83)*(1-smooth(time,.84,.975));
+    p.pelvis[2]+=.045*d*catchWeight*(1-t);
+    p.chest[0]+=.13*catchWeight;p.chest[2]+=.17*d*catchWeight;
+    p.head[0]-=.06*catchWeight;p.head[2]-=.075*d*catchWeight;
     return p;
   }
   correctivePoses.push({side,sit,lowSeat:seated(5.25,d),highSeat:seated(1.75,d),fold,gather,perch,stepOut,lowered,transfer:settle(.50)});
