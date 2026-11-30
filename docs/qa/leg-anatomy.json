@@ -1,0 +1,610 @@
+{
+  "clipSampleRateHz": 120,
+  "gameplayTickRateHz": 60,
+  "sampledFrames": 5759,
+  "materialSections": 62,
+  "sectionMeasure": "Magnitude of oriented cross-sectional area relative to the same closed material contour in the bind mesh.",
+  "original": {
+    "regions": {
+      "pelvis": {
+        "minimum": 0.6976,
+        "maximum": 1.0298,
+        "minimumPose": "PopUp",
+        "atSeconds": 0.404,
+        "bindHeightMetres": 0.836,
+        "side": "both"
+      },
+      "upperThigh": {
+        "minimum": 0.5809,
+        "maximum": 1.1859,
+        "minimumPose": "Replay1",
+        "atSeconds": 0.3,
+        "bindHeightMetres": 0.753,
+        "side": "left"
+      },
+      "midThigh": {
+        "minimum": 0.0729,
+        "maximum": 1.0151,
+        "minimumPose": "PaddleOutRight",
+        "atSeconds": 0.392,
+        "bindHeightMetres": 0.647,
+        "side": "left"
+      },
+      "knee": {
+        "minimum": 0.482,
+        "maximum": 0.9999,
+        "minimumPose": "PaddleOutRight",
+        "atSeconds": 0.308,
+        "bindHeightMetres": 0.545,
+        "side": "left"
+      },
+      "calf": {
+        "minimum": 0.6282,
+        "maximum": 1.0013,
+        "minimumPose": "PaddleOutRight",
+        "atSeconds": 0.458,
+        "bindHeightMetres": 0.426,
+        "side": "left"
+      },
+      "ankle": {
+        "minimum": 0.9054,
+        "maximum": 1.0387,
+        "minimumPose": "Replay-1",
+        "atSeconds": 10.35,
+        "bindHeightMetres": 0.119,
+        "side": "right"
+      }
+    },
+    "maximumFemurTwistDegrees": 179.5
+  },
+  "revised": {
+    "regions": {
+      "pelvis": {
+        "minimum": 0.8408,
+        "maximum": 1.0983,
+        "minimumPose": "PaddleOutLeft",
+        "atSeconds": 0.392,
+        "bindHeightMetres": 0.915,
+        "side": "both"
+      },
+      "upperThigh": {
+        "minimum": 0.8641,
+        "maximum": 1.1377,
+        "minimumPose": "SettleLeft",
+        "atSeconds": 0.64,
+        "bindHeightMetres": 0.8,
+        "side": "right"
+      },
+      "midThigh": {
+        "minimum": 0.929,
+        "maximum": 1.0276,
+        "minimumPose": "SettleLeft",
+        "atSeconds": 0.59,
+        "bindHeightMetres": 0.72,
+        "side": "right"
+      },
+      "knee": {
+        "minimum": 0.9728,
+        "maximum": 1.1255,
+        "minimumPose": "PaddleOutRight",
+        "atSeconds": 1.033,
+        "bindHeightMetres": 0.448,
+        "side": "right"
+      },
+      "calf": {
+        "minimum": 0.8998,
+        "maximum": 1.0016,
+        "minimumPose": "SettleLeft",
+        "atSeconds": 0.739,
+        "bindHeightMetres": 0.336,
+        "side": "left"
+      },
+      "ankle": {
+        "minimum": 0.9054,
+        "maximum": 1.04,
+        "minimumPose": "Replay-1",
+        "atSeconds": 10.35,
+        "bindHeightMetres": 0.119,
+        "side": "right"
+      }
+    },
+    "maximumFemurTwistDegrees": 63.9
+  },
+  "poses": {
+    "Paddle": {
+      "frames": 148,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.9934,
+          1.0298
+        ],
+        "upperThigh": [
+          0.9797,
+          1.0843
+        ],
+        "midThigh": [
+          0.9557,
+          0.9989
+        ],
+        "knee": [
+          0.9825,
+          0.995
+        ],
+        "calf": [
+          0.9677,
+          1.0
+        ],
+        "ankle": [
+          0.9859,
+          1.0224
+        ]
+      },
+      "maximumFemurTwistDegrees": 56.64,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "Catch": {
+      "frames": 26,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.9814,
+          1.0226
+        ],
+        "upperThigh": [
+          0.9808,
+          1.0632
+        ],
+        "midThigh": [
+          0.9593,
+          0.9981
+        ],
+        "knee": [
+          0.9871,
+          0.996
+        ],
+        "calf": [
+          0.9695,
+          1.0
+        ],
+        "ankle": [
+          0.9882,
+          1.0194
+        ]
+      },
+      "maximumFemurTwistDegrees": 54.24,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "PopUp": {
+      "frames": 98,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.8773,
+          1.0226
+        ],
+        "upperThigh": [
+          0.9266,
+          1.1376
+        ],
+        "midThigh": [
+          0.9474,
+          1.008
+        ],
+        "knee": [
+          0.9732,
+          1.0876
+        ],
+        "calf": [
+          0.9072,
+          1.0016
+        ],
+        "ankle": [
+          0.9155,
+          1.0287
+        ]
+      },
+      "maximumFemurTwistDegrees": 63.87,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "Trim": {
+      "frames": 386,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.9254,
+          0.9953
+        ],
+        "upperThigh": [
+          0.9632,
+          0.9938
+        ],
+        "midThigh": [
+          0.9619,
+          1.0164
+        ],
+        "knee": [
+          1.0075,
+          1.0868
+        ],
+        "calf": [
+          0.9141,
+          1.0009
+        ],
+        "ankle": [
+          0.9544,
+          1.0109
+        ]
+      },
+      "maximumFemurTwistDegrees": 36.51,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "CarveLeft": {
+      "frames": 386,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.9161,
+          0.9985
+        ],
+        "upperThigh": [
+          0.962,
+          1.0014
+        ],
+        "midThigh": [
+          0.9599,
+          1.0065
+        ],
+        "knee": [
+          1.0074,
+          1.0746
+        ],
+        "calf": [
+          0.9112,
+          1.0012
+        ],
+        "ankle": [
+          0.9394,
+          1.0124
+        ]
+      },
+      "maximumFemurTwistDegrees": 39.18,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "CarveRight": {
+      "frames": 386,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.8883,
+          0.9794
+        ],
+        "upperThigh": [
+          0.9463,
+          0.9765
+        ],
+        "midThigh": [
+          0.9602,
+          1.003
+        ],
+        "knee": [
+          1.006,
+          1.0755
+        ],
+        "calf": [
+          0.9111,
+          1.001
+        ],
+        "ankle": [
+          0.9593,
+          1.0092
+        ]
+      },
+      "maximumFemurTwistDegrees": 34.75,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "KickOut": {
+      "frames": 157,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.9003,
+          1.0264
+        ],
+        "upperThigh": [
+          0.9277,
+          0.9916
+        ],
+        "midThigh": [
+          0.9572,
+          1.008
+        ],
+        "knee": [
+          1.0066,
+          1.0809
+        ],
+        "calf": [
+          0.9106,
+          1.001
+        ],
+        "ankle": [
+          0.9425,
+          1.0144
+        ]
+      },
+      "maximumFemurTwistDegrees": 44.78,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "LineupRight": {
+      "frames": 841,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.92,
+          1.0957
+        ],
+        "upperThigh": [
+          0.9394,
+          1.0679
+        ],
+        "midThigh": [
+          0.9602,
+          1.0276
+        ],
+        "knee": [
+          1.0059,
+          1.1221
+        ],
+        "calf": [
+          0.9156,
+          1.0
+        ],
+        "ankle": [
+          0.9466,
+          1.0384
+        ]
+      },
+      "maximumFemurTwistDegrees": 45.6,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "PaddleOutRight": {
+      "frames": 169,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.8415,
+          1.0951
+        ],
+        "upperThigh": [
+          0.9212,
+          1.1377
+        ],
+        "midThigh": [
+          0.9353,
+          1.0275
+        ],
+        "knee": [
+          0.9728,
+          1.1194
+        ],
+        "calf": [
+          0.902,
+          1.0
+        ],
+        "ankle": [
+          0.9419,
+          1.0389
+        ]
+      },
+      "maximumFemurTwistDegrees": 63.4,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "SettleRight": {
+      "frames": 235,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.858,
+          1.097
+        ],
+        "upperThigh": [
+          0.9065,
+          1.0639
+        ],
+        "midThigh": [
+          0.9523,
+          1.0275
+        ],
+        "knee": [
+          1.0059,
+          1.1199
+        ],
+        "calf": [
+          0.9028,
+          1.001
+        ],
+        "ankle": [
+          0.9425,
+          1.0383
+        ]
+      },
+      "maximumFemurTwistDegrees": 63.28,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "LineupLeft": {
+      "frames": 841,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.9179,
+          1.0962
+        ],
+        "upperThigh": [
+          0.9387,
+          1.0605
+        ],
+        "midThigh": [
+          0.9603,
+          1.0273
+        ],
+        "knee": [
+          1.0121,
+          1.1255
+        ],
+        "calf": [
+          0.9158,
+          1.0
+        ],
+        "ankle": [
+          0.9464,
+          1.0378
+        ]
+      },
+      "maximumFemurTwistDegrees": 45.17,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "PaddleOutLeft": {
+      "frames": 169,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.8408,
+          1.0948
+        ],
+        "upperThigh": [
+          0.9188,
+          1.1344
+        ],
+        "midThigh": [
+          0.9326,
+          1.0272
+        ],
+        "knee": [
+          0.973,
+          1.123
+        ],
+        "calf": [
+          0.9019,
+          1.0
+        ],
+        "ankle": [
+          0.9433,
+          1.04
+        ]
+      },
+      "maximumFemurTwistDegrees": 63.18,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "SettleLeft": {
+      "frames": 235,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.8604,
+          1.0983
+        ],
+        "upperThigh": [
+          0.8641,
+          1.0593
+        ],
+        "midThigh": [
+          0.929,
+          1.0272
+        ],
+        "knee": [
+          0.9993,
+          1.123
+        ],
+        "calf": [
+          0.8998,
+          1.001
+        ],
+        "ankle": [
+          0.9425,
+          1.0377
+        ]
+      },
+      "maximumFemurTwistDegrees": 63.59,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "Replay1": {
+      "frames": 841,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.842,
+          1.096
+        ],
+        "upperThigh": [
+          0.9102,
+          1.1377
+        ],
+        "midThigh": [
+          0.9353,
+          1.0276
+        ],
+        "knee": [
+          0.9728,
+          1.1199
+        ],
+        "calf": [
+          0.902,
+          1.0016
+        ],
+        "ankle": [
+          0.9156,
+          1.0389
+        ]
+      },
+      "maximumFemurTwistDegrees": 63.81,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    },
+    "Replay-1": {
+      "frames": 841,
+      "regionAreaRanges": {
+        "pelvis": [
+          0.8411,
+          1.0977
+        ],
+        "upperThigh": [
+          0.866,
+          1.1375
+        ],
+        "midThigh": [
+          0.9294,
+          1.0272
+        ],
+        "knee": [
+          0.973,
+          1.1255
+        ],
+        "calf": [
+          0.8999,
+          1.0016
+        ],
+        "ankle": [
+          0.9054,
+          1.04
+        ]
+      },
+      "maximumFemurTwistDegrees": 63.9,
+      "maximumUvSeamGapMetres": 0,
+      "testedSurfaceCrossings": 0,
+      "reversedShaftFaces": 0
+    }
+  }
+}

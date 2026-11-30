@@ -51,10 +51,10 @@ function seated(t,d) {
   const sway=Math.sin(t*tau/7), glance=Math.sin(t*tau/7-.4);
   const p={
     breath:[respiration(t/3.5)],balance:[d*.38+seatedShift*sway],
-    seat:d===1?[1,0]:[0,1], hips:[-d*.096+.016*sway,-.010,-.273+.004*d*sway],
+    seat:d===1?[1,0]:[0,1], hips:[-d*.096+.016*sway,.030,-.273+.004*d*sway],
     // Euler angles in YXZ order, stored as [pitch,yaw,roll].
     pelvis:[-.14+.018*d*sway,-.22*d+.025*sway,.025*d-.038*sway],
-    chest:[.075-.041*sway,.13*d*glance,-.038*sway],
+    chest:[-.055-.041*sway,.13*d*glance,-.19*d-.038*sway],
     head:[-.03-.04*sway,d*(-.17+.35*glance),.035*glance],
   };
   for(const side of sides) {
@@ -63,7 +63,7 @@ function seated(t,d) {
     p[side+'Sole']=[near?.45:-.79,sign*.09,0];
     p[side+'FreeAnkle']=[near?1:0];
     p[side+'Knee']=near?[sign*.7,.07,.78]:[sign*.22,1,.38];
-    p[side+'Hand']=near?[sign*.274,.271+.004*sway,-.080]:[sign*(d<0?.184:.141),.061,-.403];
+    p[side+'Hand']=near?[sign*.274,.271+.004*sway,-.080]:[sign*(d<0?.155:.135),.061,-.403];
     p[side+'Fingers']=near?[sign*.36,-.55,.72]:[sign*.72,-.16,.68];
     p[side+'Elbow']=[sign*.7,-.38,-.70];
   }
@@ -145,6 +145,10 @@ function kneel(d) {
 function ride(phase,rail=0) {
   const swell=Math.sin(phase*tau), follow=Math.sin(phase*tau-.65);
   const p={
+    hipFit:[0,0,0,...[-1,0,1].flatMap(r=>{
+      const load=Math.max(0,1-Math.abs(rail-r));
+      return [load*(1-swell)*.5,load*(1+swell)*.5];
+    })],
     breath:[.78*respiration(phase)],balance:[MathUtils.clamp(rail*.72+.24*follow,-1,1)],
     hips:[rail*.115+.017*follow,.629-.105*Math.abs(rail)+.044*swell,.016+.048*follow],
     pelvis:[.14+.08*Math.abs(rail)-.043*swell,-1.30+.19*rail,.11*rail],
@@ -162,8 +166,9 @@ function ride(phase,rail=0) {
 }
 
 const prone=brace(), trim=ride(0), press=structuredClone(prone), tuck=structuredClone(trim);
+tuck.hipFit=[1,0,0,0,0,0,0,0,0];
 press.hips=[0,.218,-.045];press.pelvis=[1.13,-.04,0];press.chest=[-.17,.05,0];press.head=[-.50,.16,0];
-tuck.hips=[.012,.402,-.088];tuck.pelvis=[1.30,-.25,-.04];tuck.chest=[.08,.12,-.03];tuck.head=[-.48,.60,0];
+tuck.hips=[-.023,.421,-.105];tuck.pelvis=[.83,-.34,-.04];tuck.chest=[.32,.12,-.03];tuck.head=[-.48,.60,0];
 for(const side of sides) {
   tuck[side+'Hand']=[...prone[side+'Hand']];
   tuck[side+'Fingers']=[...prone[side+'Fingers']];
@@ -177,6 +182,7 @@ for(const side of sides) {
   glide[side+'Elbow']=[sign, .53,-.20];
 }
 const land=structuredClone(trim);
+land.hipFit=[0,0,1,0,0,0,0,0,0];
 land.hips=[.016,.481,.008];land.pelvis=[.55,-1.17,-.03];land.chest=[.13,.37,0];land.head=[-.39,.60,0];
 land.LeftHand=[-.075,.41,.46];land.RightHand=[-.47,.47,-.20];land.RightElbow=[-.98,.05,-.55];
 function pop(t) {
@@ -188,19 +194,24 @@ function pop(t) {
   // A straight line from tail to nose passes through the flexed knee.
   for(const side of sides) {
     const front=side==='Left',sign=front?1:-1;
-    const slide=front?smooth(t,.045,.74):smooth(t,.015,.48);
+    const slide=front?smooth(t,.045,.74):smooth(t,.065,.52);
     const arc=Math.sin(Math.PI*slide);
     p[side+'Foot']=blendVector(prone[side+'Foot'],trim[side+'Foot'],slide);
-    p[side+'Foot'][0]+=sign*(front?.44:.11)*arc;
+    p[side+'Foot'][0]+=sign*(front?.50:.17)*arc;
     p[side+'Foot'][1]+=(front?.008:.003)*arc;
     p[side+'Sole']=blendVector(prone[side+'Sole'],trim[side+'Sole'],slide);
     p[side+'Knee']=blendVector(prone[side+'Knee'],trim[side+'Knee'],slide);
     p[side+'Knee'][0]+=sign*1.26*arc;
     p[side+'Knee'][2]+=.72*arc;
   }
+  if(t>.47 && t<.66){
+    const w=smooth(t,.47,.55)*(1-smooth(t,.55,.66));
+    p.hipFit=p.hipFit.map((v,i)=>i===1?w:v*(1-w));
+    p.hips[1]+=.022*w;p.LeftKnee[0]+=.15*w;
+  }
   // Unweight the leading palm as the rear foot finds the deck. The trailing
   // palm pushes a beat longer, then sweeps around the hip on a lower arc.
-  p.LeftHand=reachPath(t,[[.29,prone.LeftHand],[.46,[.26,.22,.48]],
+  p.LeftHand=reachPath(t,[[.29,prone.LeftHand],[.43,[.23,.32,.40]],
     [.66,[.13,.58,.54]],[.83,[.045,.80,.54]],[1,trim.LeftHand]]);
   p.RightHand=reachPath(t,[[.40,prone.RightHand],[.53,[-.38,.22,.25]],
     [.66,[-.40,.46,-.015]],[.77,[-.29,.64,-.21]],[.90,[-.105,.80,-.38]],[1,trim.RightHand]]);
@@ -218,11 +229,18 @@ finish.hips=[.018,.727,-.101];finish.pelvis=[.06,-1.15,-.04];
 finish.chest=[.008,.30,.045];finish.head=[-.09,1.05,.04];
 finish.LeftHand=[-.10,1.11,.60];finish.RightHand=[.18,.92,-.55];
 const lowered=blend(land,finish,.23);
+lowered.hipFit=Array(9).fill(0);
 lowered.crouch=[1];
 lowered.hips=[.014,.496,-.10];lowered.pelvis=[.37,-1.1,-.02];lowered.chest=[.13,.19,-.06];
 function exit(t) { return sequence(t,[[0,trim],[.40,finish],[1,lowered]]); }
 
 export const correctivePoses=[];
+// These fits are made against the solved femurs, including the sweeping foot
+// path during the tuck. Their influences travel with the authored pose blends.
+export const ridingHipFits=[
+  ['TuckFit',pop(.47)],['LeadFootFit',pop(.55)],['LandingFit',pop(.66)],...[-1,0,1].flatMap((rail,i)=>[.75,.25].map((phase,j)=>[
+    ['LeftCarve','Trim','RightCarve'][i]+(j?'Extended':'Loaded'),ride(phase,rail)])),
+];
 export const choreography=[
   {name:'Paddle',seconds:PADDLE_CYCLE_SECONDS,pose:t=>paddle(t%1)},
   {name:'Catch',seconds:.20,pose:t=>blend(glide,prone,smooth(t,0,1))},
@@ -236,17 +254,17 @@ for(const d of [1,-1]) {
   const side=d===1?'Right':'Left', sit=seated(0,d), kneeling=kneel(d);
   const fold=blend(sit,kneeling,.38), gather=blend(sit,kneeling,.78);
   const near=d===1?'Right':'Left', far=d===1?'Left':'Right';
-  fold.hips=[d*.032,.218,-.13];fold.pelvis=[.65,d*.14,0];fold.chest=[.48,0,0];
-  fold[near+'Foot']=[-d*.455,.087,-.33];fold[near+'Knee']=[-d*.85,.18,1];
-  fold[far+'Foot']=[d*.14,.118,.40];fold[far+'Knee']=[d*1.5,.2,.65];
-  gather.hips=[d*.035,.292,-.15];gather.pelvis=[.89,d*.12,0];gather.chest=[.35,0,0];
-  gather[near+'Foot']=[-d*.19,.166,-.52];gather[far+'Foot']=[d*.51,.196,-.11];
+  fold.hips=[-d*.075,.299,-.22];fold.pelvis=[.06,-d*.13,0];fold.chest=[.77,0,0];
+  fold[near+'Foot']=[-d*.52,.087,-.38];fold[near+'Knee']=[-d*.85,.18,1];
+  fold[far+'Foot']=[d*.272,.116,.461];fold[far+'Knee']=[d*.65,.08,1];
+  gather.hips=[-d*.065,.355,-.135];gather.pelvis=[.48,d*.08,0];gather.chest=[.35,0,0];
+  gather[near+'Foot']=[-d*.24,.142,-.664];gather[far+'Foot']=[d*.61,.124,-.18];
   fold[near+'FreeAnkle']=[.92];fold[far+'FreeAnkle']=[0];
   gather[near+'FreeAnkle']=[.72];gather[far+'FreeAnkle']=[.94];
   gather[near+'Knee']=[-d*.39,-.70,1];gather[far+'Knee']=[d*.50,-.72,1];
   for (const side of sides) {
     const sign=side==='Left'?1:-1;
-    fold[side+'Hand']=[sign*.195,.115,.60];gather[side+'Hand']=[sign*.18,.060,.54];
+    fold[side+'Hand']=[sign*.219,.115,.57];gather[side+'Hand']=[sign*.18,.060,.54];
     fold[side+'Fingers']=[sign*.22,-.35,.91];gather[side+'Fingers']=[sign*.13,-.25,.96];
   }
   const weights=d===1?[1,0]:[0,1];
@@ -262,7 +280,27 @@ for(const d of [1,-1]) {
   }
   function mount(t) {
     const p=sequence(t,[[0,sit],[.22,fold],[.45,gather],[.60,kneeling],[.81,prone],[1,glide]]);
-    return t>0&&t<.28?liftHands(p,Math.sin(Math.PI*t/.28)**2):p;
+    const sweep=smooth(t,.22,.45);
+    p[far+'Foot'][0]+=d*.165*Math.sin(sweep*Math.PI);
+    p[near+'Foot'][2]-=.062*Math.sin(sweep*Math.PI);
+    p[near+'Foot'][0]-=d*.034*Math.sin(sweep*Math.PI);
+    // Sweep the far heel aft before bringing it under the body. A diagonal
+    // shortcut here closes the calf hard against the back of the thigh.
+    const aft=Math.sin(Math.PI*smooth(t,.45,.60));
+    p[far+'Foot'][2]-=.128*aft;p[far+'Foot'][0]+=d*.052*aft;
+    p[far+'Foot'][1]+=.067*Math.sin(sweep*Math.PI);
+    if(t<.32){
+      liftHands(p,Math.sin(Math.PI*Math.min(t/.28,1))**2);
+      p[far+'Hand'][0]+=d*.080*Math.sin(Math.PI*Math.min(t/.32,1))**2;
+      // Reach with the outside hand first. It bears on the flat of the
+      // deck while the inside foot clears the rail and swings aft.
+      p[near+'Hand']=reachPath(t,[[0,sit[near+'Hand']],[.08,[-d*.245,.24,.14]],
+        [.17,[-d*.192,.063,.245]],[.25,[-d*.188,.062,.31]],[.32,blend(fold,gather,smooth(.32,.22,.45))[near+'Hand']]]);
+    }
+    const pass=smooth(t,.22,.305)*(1-smooth(t,.305,.45));
+    p.fold=p.fold?.map(w=>w*(1-pass));p.gather=p.gather?.map(w=>w*(1-pass));
+    p.pass=weights.map(w=>w*pass);
+    return p;
   }
   // Leave the wave in the riding stance. Transfer the load to the lead foot
   // while the trailing leg swings past the rail, then sit back onto the deck.
@@ -303,11 +341,13 @@ for(const d of [1,-1]) {
     if(d<0){
       // In regular stance the lead foot becomes the dangling leg on this
       // break. Keep it under load until the other sole is back on the nose.
+      p.pelvis[0]-=.18*smooth(t,.10,.20)*(1-smooth(t,.30,.40));
       p.RightFoot=reachPath(t,[[0,lowered.RightFoot],[.19,[-.347,.15,-.24]],
         [.30,[-.398,.175,.08]],[.425,[-.165,.105,.35]],[.67,perch.RightFoot],[1,sit.RightFoot]]);
       p.LeftFoot[0]+=.18*Math.sin(smooth(t,.33,.67)*Math.PI);
       const openKnee=smooth(t,.29,.40)*(1-smooth(t,.47,.62));
-      p.LeftKnee[0]+=.78*openKnee;p.LeftKnee[1]-=.36*openKnee;
+      p.LeftKnee[0]+=1.05*openKnee;p.LeftKnee[1]-=.64*openKnee;
+      p.hips[1]+=.048*smooth(t,.27,.40)*(1-smooth(t,.45,.669));
     }
     if(t>.33 && t<.67){
       const w=smooth(t,.33,.50)*(1-smooth(t,.50,.67));
@@ -329,7 +369,8 @@ for(const d of [1,-1]) {
     }
     return p;
   }
-  correctivePoses.push({side,sit,lowSeat:seated(5.25,d),highSeat:seated(1.75,d),fold,gather,perch,stepOut,lowered,transfer:settle(.50)});
+  correctivePoses.push({side,sit,pass:mount(.305),lowSeat:seated(5.25,d),highSeat:seated(1.75,d),
+    halfLow:seated(7-7/12,d),halfHigh:seated(7/12,d),deepLow:seated(6,d),deepHigh:seated(1,d),fold,gather,perch,stepOut,lowered,transfer:settle(.50)});
   choreography.push(
     {name:'Lineup'+side,seconds:7,pose:t=>seated(t*7,d)},
     {name:'PaddleOut'+side,seconds:PADDLE_OUT_SECONDS,pose:mount},

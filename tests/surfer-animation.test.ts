@@ -91,9 +91,9 @@ test('the full skinned rider clears the board and retains support between animat
   }
 });
 
-test('both seated poses keep a broad patch of the rear shorts on the rendered deck through breathing',async()=>{
+test('both seated poses keep a broad patch of the seated surface on the rendered deck through breathing',async()=>{
   const {animator,rider,mesh,height}=await rig(),state=new SurfSimulation().state;
-  // Points on the teal fabric, spread across both buttocks and front-to-back.
+  // Material points spread across both sides of the seat and front-to-back.
   // A foot, thigh or dangling finger cannot satisfy this contact assertion.
   const samples=[6657,10017,13610,14124,3387,6679,11589,13598,3353,10031,11605,10029,
     13609,6659,11595,3356,11593,13603,6652,10030,14112,11599,6674,6668];
@@ -104,7 +104,7 @@ test('both seated poses keep a broad patch of the rear shorts on the rendered de
       const patch=samples.map(index=>{
         const v=mesh.getVertexPosition(index,new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
         const gap=v.y-height(v.x,v.z);
-        assert.ok(gap>=-.0008 && gap<.0025,'shorts '+index+' clearance '+gap);
+        assert.ok(gap>=-.0008 && gap<.0025,'seat '+index+' clearance '+gap);
         return v;
       });
       const size=new THREE.Box3().setFromPoints(patch).getSize(new THREE.Vector3());

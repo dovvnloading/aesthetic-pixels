@@ -1,16 +1,18 @@
 // Bake the board-space choreography onto the existing Meshy skin. Run with Node.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { Bone, Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 import { bindTissue,preserveProfiles } from './tissue-skin.mjs';
+import { bindLegs,kneeRings } from './leg-skin.mjs';
 import { bindWrists } from './wrist-skin.mjs';
 import { tissueMotion } from './tissue-motion.mjs';
 import { refineHips } from './hip-skin.mjs';
 import { refineAnkles } from './ankle-skin.mjs';
 import { skinSupport } from './skin-support.mjs';
-import { choreography,correctivePoses,seatedShift } from './surf-choreography.mjs';
+import { choreography,correctivePoses,ridingHipFits,seatedShift } from './surf-choreography.mjs';
 
 const asset = new URL('../src/art/plover-surfer.glb',import.meta.url);
-const bytes = readFileSync(asset);
+// An optional bind GLB allows topology and weight edits to bake off the live asset.
+const bytes = readFileSync(process.argv[2]??asset);
 const jsonEnd = 20 + bytes.readUInt32LE(12);
 const gltf = JSON.parse(bytes.toString('utf8',20,jsonEnd));
 const hipBin = refineHips(gltf,refineAnkles(gltf,bytes.subarray(jsonEnd+8)));
@@ -25,7 +27,7 @@ const nodes = gltf.nodes.map(node=>{
 gltf.nodes.forEach((n,i)=>n.children?.forEach(j=>nodes[i].add(nodes[j])));
 const tissueBin=bindTissue(gltf,hipBin,nodes);
 preserveProfiles(gltf,tissueBin);
-const sourceBin=bindWrists(gltf,tissueBin,nodes);
+const sourceBin=bindLegs(gltf,bindWrists(gltf,tissueBin,nodes),nodes);
 const bones = new Map(gltf.skins[0].joints.map(i=>[nodes[i].name,nodes[i]]));
 const v = xyz => new Vector3(...xyz);
 const pos = b => b.getWorldPosition(new Vector3());
@@ -119,11 +121,22 @@ function solve(limb,target,pole,minJointY,refit=false) {
     const opposite=pos(bones.get(a.name.startsWith('Left')?'RightUpLeg':'LeftUpLeg'));
     const outward=pivot.clone().sub(opposite).normalize(),mid=pivot.clone().lerp(opposite,.5);
     const test=new Vector3(),knee=new Vector3(),radial=new Vector3();
+    const hipFrame=rot(hips).multiply(bind.get('Hips').world.clone().invert());
+    const restShaft=bind.get(b.name).point.clone().sub(bind.get(a.name).point).normalize();
+    const shaft=restShaft.clone().applyQuaternion(hipFrame),restUpper=bind.get(a.name).world.clone().invert();
     function cost(candidate) {
       knee.copy(base).addScaledVector(candidate,radius);
       let error=3*Math.max(0,minJointY-knee.y)**2;
       const separation=radial.copy(knee).sub(mid).dot(outward);
       error+=2.5*Math.max(0,.088-separation)**2;
+      // Several pole directions reach the same foot. Reject solutions which
+      // spin the femur about its shaft as the surfer folds over the planted leg.
+      const femur=knee.clone().sub(pivot).normalize();
+      const swung=new Quaternion().setFromUnitVectors(shaft,femur).multiply(hipFrame);
+      const actual=basis(femur,candidate.clone().cross(axis)).multiply(limb.upperBasis).multiply(restUpper);
+      const residual=swung.invert().multiply(actual);
+      const axial=Math.abs(2*Math.atan2(Math.abs(restShaft.dot(new Vector3(residual.x,residual.y,residual.z))),Math.abs(residual.w)));
+      error+=.065*Math.max(0,axial-1.10)**2;
       for(const u of [0,.22,.45,.68]){
         radial.copy(test.copy(knee).lerp(ankle,u)).sub(origin);
         const h=MathUtils.clamp(radial.dot(spine)/length,0,1);
@@ -204,6 +217,9 @@ function poseHand(arm,fingertip,direction,palmLoad) {
   arm.nextBend=dt?arm.lastBend.clone().rotateTowards(bend,dt*12):bend;
   turn(bones.get(side+'ForearmTwist'),rolled.clone().multiply(bind.get(side+'ForearmTwist').world));
   const rotation=rolled.clone().multiply(arm.nextBend).slerp(wanted,palmLoad);
+  const relativePalm=fore.clone().invert().multiply(rotation);
+  arm.nextPalm=dt&&arm.lastPalm?arm.lastPalm.clone().rotateTowards(relativePalm,dt*20):relativePalm;
+  rotation.copy(fore).multiply(arm.nextPalm);
   turn(bones.get(side+'WristFlex'),rolled.clone().slerp(rotation,.34).multiply(bind.get(side+'WristFlex').world));
   turn(bones.get(side+'PalmHeel'),rolled.slerp(rotation,.68).multiply(bind.get(side+'PalmHeel').world));
   turn(arm.c,rotation.multiply(rest.world));
@@ -225,7 +241,32 @@ function poseHip(side,leg){
   const swing=new Quaternion().setFromUnitVectors(axis.clone().applyQuaternion(pelvis),axis.applyQuaternion(thigh));
   const swung=swing.clone().multiply(pelvis);
   turn(bones.get(side+'HipFlex'),new Quaternion().slerp(swing,.50).multiply(pelvis).multiply(bind.get(side+'HipFlex').world));
-  turn(bones.get(side+'ThighSwing'),swung.slerp(thigh,.16).multiply(bind.get(side+'ThighSwing').world));
+  turn(bones.get(side+'ThighSwing'),swung.clone().slerp(thigh,.16).multiply(bind.get(side+'ThighSwing').world));
+  const shin=rot(leg.b).multiply(bind.get(side+'Leg').world.clone().invert());
+  // Sweep material rings along a circular fillet. A linear blend around a
+  // single pivot shortens the back of the thigh into the top of the calf.
+  const knee=pos(leg.b),upper=knee.clone().sub(pos(leg.a)).normalize();
+  const lower=pos(leg.c).sub(knee).normalize(),bend=upper.angleTo(lower);
+  const normal=lower.clone().addScaledVector(upper,-upper.dot(lower)).normalize();
+  const radius=.124,tangent=radius*Math.tan(bend*.5);
+  for(const [part,y] of kneeRings){
+    const name=side+part,b=bones.get(name),rest=bind.get(name);
+    const distance=rest.point.distanceTo(bind.get(side+'Leg').point)*(y<.491?1:y>.491?-1:0);
+    let center,w;
+    if(bend<.001 || Math.abs(distance)>=tangent){
+      w=distance<0?0:1;
+      center=knee.clone().addScaledVector(w?lower:upper,distance);
+    }else{
+      const t=.5+distance/(2*tangent),slope=2*tangent/(radius*bend);
+      w=t+t*(1-t)*(1-2*t)*(slope-1);
+      center=knee.clone().addScaledVector(upper,radius*Math.sin(w*bend)-tangent)
+        .addScaledVector(normal,radius*(1-Math.cos(w*bend)));
+    }
+    b.position.copy(b.parent.worldToLocal(center));
+    const unroll=.46*MathUtils.smootherstep(y,.579,.713);
+    const orientation=thigh.clone().slerp(swung,unroll).slerp(shin,w);
+    turn(b,orientation.multiply(rest.world));
+  }
 }
 function poseAnkle(side,leg,wanted,loose,dangling) {
   const shin=rot(leg.b).multiply(bind.get(side+'Leg').world.clone().invert());
@@ -333,7 +374,7 @@ function apply(p,fitting=false,lag) {
     const palm=Math.max(arm.seatedLoad,brace);
     poseHand(arm,fingertip,direction,palm);
     if(palm>.001)fitPalm(side,arm,fingertip,direction,p[side+'Elbow'],palm);
-    arm.lastRoll=arm.nextRoll;arm.lastBend=arm.nextBend;
+    arm.lastRoll=arm.nextRoll;arm.lastBend=arm.nextBend;arm.lastPalm=arm.nextPalm;
   }
   tissue.apply(p,lag);support.update();
   // Seat each authored frame on its lowest inboard patch. A submerged paddle
@@ -377,15 +418,24 @@ const shapes=['sit','fold','gather','perch','transfer'].flatMap(key=>correctiveP
   pose:p[key],seated:key==='sit'?p.side:undefined
 })));
 shapes.push({name:'StepOut',pose:correctivePoses[0].stepOut},{name:'Lowered',pose:correctivePoses[0].lowered});
-for(const [key,label] of [['lowSeat','LowSeat'],['highSeat','HighSeat']]){
+for(const [key,label] of [['lowSeat','LowSeat'],['highSeat','HighSeat'],['halfLow','HalfLowSeat'],['halfHigh','HalfHighSeat'],['deepLow','DeepLowSeat'],['deepHigh','DeepHighSeat']]){
   shapes.push(...correctivePoses.map(p=>({name:label+p.side,pose:p[key],seated:p.side})));
 }
+shapes.push(...correctivePoses.map(p=>({name:'Pass'+p.side,pose:p.pass})));
+shapes.push(...ridingHipFits.map(([name,pose])=>({name,pose,upperThighs:true})));
 function shapeWeights(p){
   const seat=p.seat??[0,0];
   const shift=seats.map(sit=>MathUtils.clamp(((p.balance?.[0]??0)-sit.balance[0])/seatedShift,-1,1));
-  const low=seat.map((w,i)=>w*Math.max(0,-shift[i])),high=seat.map((w,i)=>w*Math.max(0,shift[i]));
-  return [...seat.map((w,i)=>w-low[i]-high[i]),...(p.fold??[0,0]),...(p.gather??[0,0]),...(p.perch??[0,0]),
-    ...(p.transfer??[0,0]),p.step?.[0]??0,p.crouch?.[0]??0,...low,...high];
+  const deep=Math.sin(2*Math.PI/7);
+  const knots=[-1,-deep,-.5,0,.5,deep,1];
+  const at=(index)=>seat.map((w,i)=>{
+    const s=shift[i],v=knots[index];
+    const lo=knots[index-1]??v-1,hi=knots[index+1]??v+1;
+    return w*Math.max(0,s<v?(s-lo)/(v-lo):(hi-s)/(hi-v));
+  });
+  return [...at(3),...(p.fold??[0,0]),...(p.gather??[0,0]),...(p.perch??[0,0]),
+    ...(p.transfer??[0,0]),p.step?.[0]??0,p.crouch?.[0]??0,...at(0),...at(6),...at(2),...at(4),
+    ...at(1),...at(5),...(p.pass??[0,0]),...(p.hipFit??Array(9).fill(0))];
 }
 function morphAccessor(data){
   const indices=[],values=[],min=[0,0,0],max=[0,0,0];
@@ -401,9 +451,9 @@ function morphAccessor(data){
     values:{bufferView:bufferView(Float32Array.from(values))}};
   return gltf.accessors.push({componentType:5126,type:'VEC3',count:data.length/3,min,max,sparse})-1;
 }
-primitive.targets=shapes.map(({pose,seated},i)=>{
+primitive.targets=shapes.map(({pose,seated,upperThighs},i)=>{
   apply(pose,true);
-  const shape=support.corrective(i,seated);
+  const shape=support.corrective(i,seated,upperThighs);
   return {POSITION:morphAccessor(shape.position),NORMAL:morphAccessor(shape.normals)};
 });
 gltf.meshes[0].weights=shapes.map(()=>0);
@@ -431,7 +481,8 @@ for(const {name,seconds,pose} of choreography) {
     record(nodes.find(n=>n.name==='Mesh0'),'weights',shapeWeights(p));
     record(hips,'translation',hips.position.toArray());
     for(const b of bones.values()){
-      if((!b.children.length && !/CalfTwist|AnkleFlex|HipFlex|ThighSwing|ForearmTwist|WristFlex|PalmHeel/.test(b.name)) || b.name.endsWith('ToeBase'))continue;
+      if((!b.children.length && !/CalfTwist|AnkleFlex|HipFlex|ThighSwing|FemurMid|KneeFlex|DistalHamstring|ProximalCalf|CalfBend|FemurBend|ForearmTwist|WristFlex|PalmHeel/.test(b.name)) || b.name.endsWith('ToeBase'))continue;
+      if(kneeRings.some(([part])=>b.name.endsWith(part)))record(b,'translation',b.position.toArray());
       record(b,'rotation',b.quaternion.toArray());
     }
   }
@@ -473,5 +524,7 @@ function chunk(type,data,fill) {
 }
 const json=chunk('JSON',Buffer.from(JSON.stringify(gltf)),32), bin=chunk('BIN\0',Buffer.concat(chunks),0);
 const header=Buffer.from(bytes.subarray(0,12));header.writeUInt32LE(12+json.length+bin.length,8);
-writeFileSync(asset,Buffer.concat([header,json,bin]));
+const staging=new URL('./plover-surfer-'+process.pid+'.tmp',asset);
+writeFileSync(staging,Buffer.concat([header,json,bin]));
+renameSync(staging,asset);
 console.log('Baked '+gltf.animations.length+' clips on '+bones.size+' rig joints.');

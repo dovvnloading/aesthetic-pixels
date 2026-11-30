@@ -15,9 +15,9 @@ try {
   await page.goto(server.resolvedUrls.local[0]+'rider-review');
   const hull=process.argv.includes('--hull'),lineup=process.argv.includes('--lineup');
   const gameplay=hull || process.argv.includes('--gameplay');
-  if(!gameplay)await page.evaluate(async ([asset,direction])=>{
-    window.shot=await(await import('/scripts/rider-views.ts')).inspection(asset,direction);
-  },[process.env.REFERENCE_GLB?'/reference-rider.glb':undefined,process.argv.includes('--left')?-1:1]);
+  if(!gameplay)await page.evaluate(async ([asset,direction,ratio])=>{
+    window.shot=await(await import('/scripts/rider-views.ts')).inspection(asset,direction,ratio);
+  },[process.env.REFERENCE_GLB?'/reference-rider.glb':undefined,process.argv.includes('--left')?-1:1,process.argv.includes('--contour')?2:1]);
   const wrists=process.argv.includes('--wrists');
   if(gameplay){
     const draw=await page.evaluateHandle(async ([direction,idle])=>(await import('/scripts/gameplay-views.ts')).gameplayFrames(direction,idle),
@@ -30,6 +30,45 @@ try {
         await writeFile(join(output,name+'-'+String(i/stride).padStart(4,'0')+'.jpg'),Buffer.from(frame,'base64'));
       }
     }
+  }else if(process.argv.includes('--contour')){
+    for(const phase of [.65,.70,.75,.80,.85]){
+      for(const [angle,clay] of [['legStern',false],['legStern',true],['legSide',true]]){
+        const data=await page.evaluate(([t,a,neutral])=>window.shot('CarveRight',t,a,false,false,neutral),[phase,angle,clay]);
+        await writeFile(join(output,'carve-'+Math.round(100*phase)+'-'+angle+(clay?'-clay':'')+'.png'),Buffer.from(data,'base64'));
+      }
+    }
+  }else if(process.argv.includes('--leg-motion')){
+    const draw=await page.evaluateHandle(()=>{
+      const panel=document.createElement('canvas');panel.width=1200;panel.height=406;
+      const ctx=panel.getContext('2d');
+      return tick=>{
+        for(const [i,angle] of ['legBow','legStern'].entries()){
+          ctx.drawImage(window.shot('Replay',tick,angle,true),i*600,0,600,367);
+        }
+        ctx.fillStyle='#26353b';ctx.fillRect(0,367,1200,39);ctx.fillStyle='#f4ecdc';ctx.font='17px system-ui';
+        ctx.fillText('From the nose',16,392);ctx.fillText('From the tail',616,392);
+        ctx.fillText((tick/60).toFixed(2)+' s     1×',1070,392);
+        return panel.toDataURL('image/jpeg',.95).split(',')[1];
+      };
+    });
+    for(let tick=0;tick<840;tick+=2){
+      const data=await draw.evaluate((render,t)=>render(t),tick);
+      await writeFile(join(output,'leg-'+String(tick/2).padStart(4,'0')+'.jpg'),Buffer.from(data,'base64'));
+    }
+  }else if(process.argv.includes('--legs')){
+    // Inspect the entry, loaded, and release frames on the same delivered skin.
+    const phases={LineupRight:[0,.25],LineupLeft:[0,.75],PaddleOutRight:[.15,.3,.45,.65],
+      PaddleOutLeft:[.15,.3,.45,.65],Paddle:[0,.5],Catch:[.5],PopUp:[.25,.47,.60,.82],
+      Trim:[.25,.75],CarveLeft:[.25,.75],CarveRight:[.25,.75],KickOut:[.38,.95],
+      SettleRight:[.22,.46,.77,.94],SettleLeft:[.22,.46,.77,.94]};
+    for(const [clip,times] of Object.entries(phases))for(const phase of times){
+      for(const angle of ['legBow','legSide','legStern']){
+        const data=await page.evaluate(([c,t,a])=>window.shot(c,t,a,false,false,a==='legSide'),[clip,phase,angle]);
+        await writeFile(join(output,clip+'-'+Math.round(100*phase)+'-'+angle+'.png'),Buffer.from(data,'base64'));
+      }
+    }
+    const data=await page.evaluate(()=>window.shot('Bind',0,'legBow',false,true));
+    await writeFile(join(output,'leg-weights.png'),Buffer.from(data,'base64'));
   }else if(wrists || process.argv.includes('--tissue')){
     const draw=await page.evaluateHandle(wrists=>{
       const film=document.createElement('canvas');film.width=1024;film.height=350;

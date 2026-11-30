@@ -6,7 +6,7 @@ import { replayInput } from '../src/qa/replay-input.ts';
 import { createRider } from '../src/render/rider.ts';
 import { createSurferAnimator } from '../src/render/surfer-animation.ts';
 
-export async function inspection(asset=url,direction:1|-1=1) {
+export async function inspection(asset=url,direction:1|-1=1,pixelRatio=1) {
   const {scene:body,animations} = await new GLTFLoader().loadAsync(asset);
   const mesh=body.getObjectByName('Mesh0') as THREE.SkinnedMesh;
   mesh.castShadow=true;
@@ -26,10 +26,15 @@ export async function inspection(asset=url,direction:1|-1=1) {
   Object.assign(key.shadow.camera,{left:-1.8,right:1.8,top:1.8,bottom:-1.8,near:.1,far:10});
   key.shadow.camera.updateProjectionMatrix();
   render.shadowMap.enabled=true;render.shadowMap.type=THREE.PCFShadowMap;
-  render.setSize(720,440);
+  render.setPixelRatio(pixelRatio);render.setSize(720,440);
   const camera=new THREE.OrthographicCamera(-1.37,1.37,.837,-.837,.01,12);
   const views={side:[-4,.58,.15],rail:[-4,.035,.04],stern:[1.45,.43,-3.4],bow:[-1.65,1.23,2.8],above:[-.2,4,.01],below:[-1.3,-2.7,1.0]};
   const originalMaterial=mesh.material;
+  const clay=new THREE.MeshStandardMaterial({color:0xb5b1a6,roughness:.86});
+  const legVertices:number[]=[];
+  const xyz=mesh.geometry.attributes.position;
+  for(let i=0;i<xyz.count;i++)if(xyz.getY(i)<1.02 && Math.abs(xyz.getX(i))<.235)legVertices.push(i);
+
   let weightMaterial:THREE.MeshStandardMaterial|undefined;
   function showWeights(){
     if(!weightMaterial){
@@ -37,6 +42,12 @@ export async function inspection(asset=url,direction:1|-1=1) {
         Ribcage:new THREE.Color('#59c5b0'),LeftPectoral:new THREE.Color('#fa9c48'),
         RightPectoral:new THREE.Color('#d87952'),LeftGlute:new THREE.Color('#87a9ed'),RightGlute:new THREE.Color('#ad84d5'),
       };
+      const legColors:Record<string,string>={FemurBend:'#568eac',CalfBend:'#8eb394',HipFlex:'#e39d59',ThighSwing:'#eac964',FemurMid:'#58b9a3',
+        UpLeg:'#5698b8',DistalHamstring:'#7472bd',KneeFlex:'#c680a9',ProximalCalf:'#a1b568',
+        Leg:'#79a799',CalfTwist:'#6694b0',AnkleFlex:'#cd986b',Foot:'#b8b19e'};
+      for(const side of ['Left','Right'])for(const [part,tint] of Object.entries(legColors)){
+        palette[side+part]=new THREE.Color(tint);
+      }
       const g=mesh.geometry,colors=[],neutral=new THREE.Color('#505a62');
       for(let i=0;i<g.attributes.position.count;i++){
         const color=neutral.clone();
@@ -54,8 +65,8 @@ export async function inspection(asset=url,direction:1|-1=1) {
     }
     mesh.material=weightMaterial;
   }
-  return function shot(clip:string,phase:number,angle:keyof typeof views | "LeftHand" | "RightHand" | "LeftFoot" | "RightFoot" | "hipFront" | "hipRear" | "chest" | "glutes", raw=false, weights=false) {
-    if(weights)showWeights();else mesh.material=originalMaterial;
+  return function shot(clip:string,phase:number,angle:keyof typeof views | "LeftHand" | "RightHand" | "LeftFoot" | "RightFoot" | "hipFront" | "hipRear" | "chest" | "glutes" | "legBow" | "legStern" | "legSide", raw=false, weights=false, neutral=false) {
+    if(weights)showWeights();else mesh.material=neutral?clay:originalMaterial;
     if(clip==='Bind'){
       mixer.stopAllAction();mesh.skeleton.pose();mesh.morphTargetInfluences?.fill(0);tick=-1;
     }else if(clip==='Replay'){
@@ -77,7 +88,22 @@ export async function inspection(asset=url,direction:1|-1=1) {
     const close=angle==='LeftFoot'||angle==='RightFoot';
     const hipView=angle==='hipFront'||angle==='hipRear';
     const tissueView=angle==='chest'||angle==='glutes';
-    if(tissueView){
+    const legs=angle==='legBow'||angle==='legStern'||angle==='legSide';
+    let legZoom=1;
+    if(legs){
+      rider.updateMatrixWorld(true);
+      const bounds=new THREE.Box3(),p=new THREE.Vector3();
+      for(const id of legVertices)bounds.expandByPoint(mesh.getVertexPosition(id,p).applyMatrix4(mesh.matrixWorld));
+      const center=bounds.getCenter(new THREE.Vector3());
+      const view=angle==='legBow'?[-2.55,1.32,2.85]:angle==='legStern'?[1.65,.97,-3.5]:[-4,.75,.12];
+      camera.position.copy(center).add(new THREE.Vector3(...view));camera.lookAt(center);camera.updateMatrixWorld(true);
+      let width=0,height=0;
+      for(const id of legVertices){
+        mesh.getVertexPosition(id,p).applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+        width=Math.max(width,Math.abs(p.x));height=Math.max(height,Math.abs(p.y));
+      }
+      legZoom=Math.min(2.25,1.24/width,.73/height);
+    }else if(tissueView){
       rider.updateMatrixWorld(true);
       const pelvis=mesh.skeleton.getBoneByName('Hips')!;
       const center=pelvis.getWorldPosition(new THREE.Vector3());
@@ -115,7 +141,7 @@ export async function inspection(asset=url,direction:1|-1=1) {
       if(angle==='above')camera.up.set(1,0,0);
       camera.lookAt(0,center,0);
     }
-    camera.zoom=wristView?4.65:tissueView?(angle==='chest'?1.85:2.15):hipView?2.7:close?3.9:clip==='Replay'?.83:1;camera.updateProjectionMatrix();
+    camera.zoom=legs?legZoom:wristView?4.65:tissueView?(angle==='chest'?1.85:2.15):hipView?2.7:close?3.9:clip==='Replay'?.83:1;camera.updateProjectionMatrix();
     render.render(scene,camera);
     return raw?render.domElement:render.domElement.toDataURL('image/png').split(',')[1];
   }

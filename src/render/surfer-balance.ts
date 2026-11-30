@@ -20,11 +20,15 @@ function aim(bone:Bone,child:Bone,target:Vector3){
 
 // Keep the baked bend plane and lengths while the pelvis or scapula moves above
 // a supporting limb. The twist, flex and pad joints follow the two adjacent links.
-function supportChain(upper:Bone,lower:Bone,end:Bone,helpers:{bone:Bone,distal:number}[]){
+function supportChain(upper:Bone,lower:Bone,end:Bone,helpers:{bone:Bone,distal:number}[],
+  hipHelpers:{bone:Bone,segment:'hip'|'knee',blend:number}[]=[]){
   const anchor=new Vector3(),goal=new Vector3(),originalEnd=new Quaternion(),originalLower=new Quaternion();
   const helperRotations=helpers.map(()=>new Quaternion());
   const bakedAxis=new Vector3(),bakedBend=new Vector3();
   const lowerDelta=new Quaternion(),endDelta=new Quaternion(),partial=new Quaternion(),current=new Quaternion();
+  const originalParent=new Quaternion(),originalUpper=new Quaternion(),hipDelta=new Quaternion(),upperDelta=new Quaternion();
+  const hipRotations=hipHelpers.map(()=>new Quaternion());
+  const offsets=hipHelpers.map(()=>new Vector3()),knee=new Vector3(),center=new Vector3();
   let spanAtPlant=0;
   function setRelative(bone:Bone,base:Quaternion,delta:Quaternion){
     bone.parent!.getWorldQuaternion(parentRotation);
@@ -40,6 +44,14 @@ function supportChain(upper:Bone,lower:Bone,end:Bone,helpers:{bone:Bone,distal:n
       bakedBend.subVectors(lower.getWorldPosition(joint),start);
       bakedBend.addScaledVector(bakedAxis,-bakedBend.dot(bakedAxis)).normalize();
       helpers.forEach(({bone},i)=>bone.getWorldQuaternion(helperRotations[i]));
+      if(hipHelpers.length){
+        upper.parent!.getWorldQuaternion(originalParent);upper.getWorldQuaternion(originalUpper);
+        lower.getWorldPosition(knee);
+        hipHelpers.forEach(({bone,segment},i)=>{
+          bone.getWorldQuaternion(hipRotations[i]);
+          if(segment==='knee')bone.getWorldPosition(offsets[i]).sub(knee);
+        });
+      }
     },
     takeLoad(clavicle:Bone,load:number){
       if(load<=0)return;
@@ -72,6 +84,20 @@ function supportChain(upper:Bone,lower:Bone,end:Bone,helpers:{bone:Bone,distal:n
       // The planted sole or palm keeps its original deck orientation. A free
       // wrist inherits the forearm's swing, with a little drag at the hand.
       lowerDelta.copy(lower.getWorldQuaternion(current)).multiply(parentRotation.copy(originalLower).invert());
+      if(hipHelpers.length){
+        hipDelta.copy(upper.parent!.getWorldQuaternion(current)).multiply(parentRotation.copy(originalParent).invert());
+        upperDelta.copy(upper.getWorldQuaternion(current)).multiply(parentRotation.copy(originalUpper).invert());
+        lower.getWorldPosition(knee);
+        hipHelpers.forEach(({bone,segment,blend},i)=>{
+          if(segment==='hip')partial.copy(hipDelta).slerp(upperDelta,blend);
+          else{
+            partial.copy(upperDelta).slerp(lowerDelta,blend);
+            center.copy(offsets[i]).applyQuaternion(partial).add(knee);
+            bone.position.copy(bone.parent!.worldToLocal(center));
+          }
+          setRelative(bone,hipRotations[i],partial);
+        });
+      }
       endDelta.identity().slerp(lowerDelta,free*.72);
       helpers.forEach(({bone,distal},i)=>{
         partial.copy(lowerDelta).slerp(endDelta,distal);
@@ -87,33 +113,55 @@ export function createSurferBalance(body:Object3D,skeleton:Skeleton){
   const hips=bone('Hips'),lumbar=bone('Spine02'),chest=bone('Spine01'),neck=bone('neck');
   const limbs=['Left','Right'].map((side,i)=>{
     const helper=(name:string,distal:number)=>({bone:bone(side+name),distal});
+    const proximal=(name:string,segment:'hip'|'knee',blend:number)=>({bone:bone(side+name),segment,blend});
     return {
       sign:i===0?1:-1,clavicle:bone(side+'Shoulder'),
-      leg:supportChain(bone(side+'UpLeg'),bone(side+'Leg'),bone(side+'Foot'),[helper('CalfTwist',.22),helper('AnkleFlex',.54)]),
+      leg:supportChain(bone(side+'UpLeg'),bone(side+'Leg'),bone(side+'Foot'),[helper('CalfTwist',.22),helper('AnkleFlex',.54)],
+        bone(side+'FemurMid')?[proximal('HipFlex','hip',.5),proximal('ThighSwing','hip',.95),proximal('FemurMid','knee',0),
+          proximal('FemurBend','knee',0),proximal('CalfBend','knee',1),proximal('DistalHamstring','knee',.20),proximal('KneeFlex','knee',.5),proximal('ProximalCalf','knee',.80)]:[]),
       arm:supportChain(bone(side+'Arm'),bone(side+'ForeArm'),bone(side+'Hand'),
         [helper('ForearmTwist',0),helper('WristFlex',.34),helper('PalmHeel',.68)]),
       hand:bone(side+'Hand'),
     };
   });
+  const neutralPelvis=skeleton.boneInverses[skeleton.bones.indexOf(hips)].clone().invert();
+  const localDown=new Vector3(0,-1,0).applyQuaternion(new Quaternion().setFromRotationMatrix(neutralPelvis).invert());
+  const loadedLegs=['Left','Right'].map(side=>[bone(side+'UpLeg'),bone(side+'Leg')]);
+  const down=new Vector3(),femur=new Vector3(),socket=new Vector3(),currentPelvis=new Quaternion();
   const baked=skeleton.bones.map(b=>b.quaternion.clone()),rootPosition=new Vector3();
+  const rings=skeleton.bones.filter(b=>/CalfBend|ProximalCalf|KneeFlex|DistalHamstring|FemurBend|FemurMid/.test(b.name));
+  const bakedCenters=rings.map(b=>b.position.clone());
   const frame=new Quaternion(),across=new Vector3(),long=new Vector3(),p=new Vector3(),offset=new Vector3();
   let applied=false;
   function restore(){
     if(!applied)return;
     skeleton.bones.forEach((b,i)=>b.quaternion.copy(baked[i]));
+    rings.forEach((b,i)=>b.position.copy(bakedCenters[i]));
     hips.position.copy(rootPosition);applied=false;
   }
-  function apply(s:SurfState){
+  function apply(s:SurfState,handSupport:number){
     // Work in deck axes regardless of heading, pitch or inspection camera.
     body.getWorldQuaternion(frame);
     across.copy(xAxis).applyQuaternion(frame);long.copy(zAxis).applyQuaternion(frame);
-    const upright=smooth(body.worldToLocal(neck.getWorldPosition(p)).y-hips.position.y,.22,.46);
+    // As both arms take the load, the authored kneeling pose carries the
+    // board. A standing hip correction here could drive a knee into the ribs.
+    const upright=(1-handSupport)*smooth(body.worldToLocal(neck.getWorldPosition(p)).y-hips.position.y,.22,.46);
     if(upright<.0001)return;
     skeleton.bones.forEach((b,i)=>baked[i].copy(b.quaternion));
+    rings.forEach((b,i)=>bakedCenters[i].copy(b.position));
     rootPosition.copy(hips.position);applied=true;
     for(const {leg,arm} of limbs){leg.save();arm.save();}
     const standing=smooth(hips.position.y,.06,.43);
-    const hip=s.hipBalance*upright,ribs=s.shoulderBalance*upright,hand=s.armBalance*upright;
+    // A high knee has less room for pelvic translation on a lifted rail.
+    // Preserve the shoulder response while the thigh passes the abdomen.
+    down.copy(localDown).applyQuaternion(hips.getWorldQuaternion(currentPelvis));
+    let flex=0;
+    for(const [upper,lower] of loadedLegs){
+      femur.subVectors(lower.getWorldPosition(femur),upper.getWorldPosition(socket)).normalize();
+      flex=Math.max(flex,-down.dot(femur));
+    }
+    const hip=s.hipBalance*upright*(1-.58*standing*smooth(flex,.07,.36));
+    const ribs=s.shoulderBalance*upright,hand=s.armBalance*upright;
     const difference=ribs-hand;
     hips.position.x+=hip*(.021+.176*standing);
     hips.position.y-=standing*.026*Math.abs(hip);

@@ -142,7 +142,8 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
       } else transitionLength = 0;
     }
     mixer.update(0);
-    balance.apply(s);
+    const mount=actions.get('PaddleOut'+side)!;
+    balance.apply(s,mount.weight*smooth(mount.time/entryLength,.06,.22));
     previousTime = s.time;
     previousAge = s.modeTime;
     previousMount = s.paddlePosture;

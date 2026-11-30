@@ -41,7 +41,11 @@ Use GPT Image for paintings and texture artwork. For character meshes, generate 
 
 ### Surfer
 
-Meshy generated and textured the surfer from the reference. The game model uses the 10,296-face quad remesh, humanoid rig and embedded PBR materials. The FBX master retains the 2K textures. The runtime GLB uses compressed textures and a 47-joint skin with controls for the ribcage, left and right pectorals, left and right glutes, hip flexion, thigh rotation, calf twist, ankle flexion, forearm roll, wrist flexion and palm support. The GLB contains thirteen authored clips for lineup idle, lowering to paddle, alternating strokes, bracing, pop-up, trim, left and right turns, kick-out and settling back onto the board. The seated transitions have variants for both break directions.
+Meshy generated and textured the surfer from the reference. The game model started from the 10,296-face quad remesh, humanoid rig and embedded PBR materials. The lower body has additional geometry around the hips, knees and calves. The FBX master retains the 2K textures. The runtime GLB carries a 59-joint skin with controls for the ribcage, left and right pectorals, left and right glutes, hip flexion, thigh rotation, calf twist, ankle flexion, forearm roll, wrist flexion and palm support. The GLB contains thirteen authored clips for lineup idle, lowering to paddle, alternating strokes, bracing, pop-up, trim, left and right turns, kick-out and settling back onto the board. The seated transitions have variants for both break directions.
+
+The dark teal surf briefs were repainted in GPT Image from front and rear views of this character. The paint follows the original UVs. The former cuff ridge was smoothed into the upper thigh, and its stitching was removed from the normal and roughness maps. [Paint source](../art-source/wardrobe/surf-briefs.png)
+
+The femoral controls distribute twist along each thigh. Five cross-sections per knee follow the bend from the distal hamstrings to the upper calf. The baker fits the skin along the length of each muscle and carries its cross-section through loaded turns. The seated pressure shapes follow the weight transfer on the deck.
 
 Edit the board-space hand, foot and body targets in [the choreography](../scripts/surf-choreography.mjs). Run `node --experimental-strip-types scripts/animate-surfer.mjs` to bake them onto the Meshy rig. The baker uses the exported limb lengths and sole geometry. Import the GLB into Blender to inspect the clips as actions.
 

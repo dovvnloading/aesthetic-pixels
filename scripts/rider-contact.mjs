@@ -5,8 +5,8 @@ import {createRider} from '../src/render/rider.ts';
 import {createSurferAnimator} from '../src/render/surfer-animation.ts';
 
 // The test runner has no image decoder. Keep the production skin, meshes and animation tracks.
-export async function contactRig() {
-  const data=readFileSync(new URL('../src/art/plover-surfer.glb',import.meta.url));
+export async function contactRig(asset=new URL('../src/art/plover-surfer.glb',import.meta.url)) {
+  const data=readFileSync(asset);
   const end=20+data.readUInt32LE(12);
   const model=JSON.parse(data.toString('utf8',20,end));
   model.materials=[{}];

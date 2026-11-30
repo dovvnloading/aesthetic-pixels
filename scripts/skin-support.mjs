@@ -1,6 +1,6 @@
-import {Matrix4,Vector3} from 'three';
+import {MathUtils,Matrix4,Vector3} from 'three';
 import {hipSurface} from './hip-surface.mjs';
-import {DECK_HEIGHT,deckHeight} from '../src/render/longboard.ts';
+import {boardSection,DECK_HEIGHT,deckHeight} from '../src/render/longboard.ts';
 
 // Evaluate the same four-weight skin as the renderer. Use deck clearance at each
 // vertex instead of treating a wrist, knee or ankle joint as the contact point.
@@ -61,7 +61,7 @@ export function skinSupport(gltf,bytes,nodes) {
     }
     return gap;
   }
-  function corrective(index,seated) {
+  function corrective(index,seated,upperThighs=false) {
     const matrix=new Matrix4();
     const shape=fit(({influences})=>{
       const m=matrix.elements;m.fill(0);
@@ -71,10 +71,27 @@ export function skinSupport(gltf,bytes,nodes) {
       if(!seated)return;
       const heel=rest.y<.082 && rest.z<.023 && (seated==='Right'?rest.x>0:rest.x<0);
       if(!heel && (rest.y<.57 || rest.y>.94 || Math.abs(rest.x)>.24))return;
-      p.y=Math.max(p.y,deckHeight(p.x,p.z)-DECK_HEIGHT+.0005);
+      let deck=deckHeight(p.x,p.z)-DECK_HEIGHT+(heel?.0005:.0001);
+      if(!heel && rest.y>.754 && rest.z<.04){
+        // Distribute bearing pressure past the rail over the width of the
+        // seat pad. An abrupt end to the contact plane cuts a lip into the skin.
+        const radius=boardSection(p.z).halfWidth;
+        const edge=Math.min(Math.abs(p.x),radius*.945);
+        const rim=deckHeight(edge,p.z)-DECK_HEIGHT+.0001;
+        deck=Math.max(deck,rim-.32*Math.max(0,Math.abs(p.x)-edge));
+      }
+      // Load the underside of the seat while the femoral heads stay high
+      // enough for the upper thighs to retain their round section.
+      const pad=MathUtils.smootherstep(rest.y,.754,.792)*(1-MathUtils.smootherstep(rest.y,.858,.899))
+        *(1-MathUtils.smootherstep(rest.z,-.006,.044))*(1-MathUtils.smootherstep(Math.abs(rest.x),.14,.184));
+      p.y=Math.max(deck,p.y-.049*pad);
     });
     all.forEach((v,i)=>{
       const delta=shape.position.subarray(i*3,i*3+3);
+      if(upperThighs){
+        const influence=MathUtils.smootherstep(v.y,.235,.30)*(1-MathUtils.smootherstep(v.y,.955,1.015));
+        for(let k=0;k<3;k++){delta[k]*=influence;shape.normals[i*3+k]*=influence;}
+      }
       if(delta.some(n=>n!==0))v.correctives[index]=delta;
     });
     return shape;

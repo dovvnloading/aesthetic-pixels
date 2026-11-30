@@ -1,5 +1,9 @@
 import { MathUtils, Matrix3, Quaternion, Vector3 } from 'three';
 
+import {hipClearance} from './hip-clearance.mjs';
+import {legSurface} from './leg-surface.mjs';
+import {thighSections} from './thigh-sections.mjs';
+
 // Fit the flexed skin to rotated bind-space edges. Shared positions at texture
 // seams participate in one solve, while their separate UVs and normals survive.
 export function hipSurface(vertices,triangles) {
@@ -20,7 +24,9 @@ export function hipSurface(vertices,triangles) {
     faces.push([a,b,c]);
     for(const [p,q] of [[a,b],[b,c],[c,a]]){points[p].neighbors.add(q);points[q].neighbors.add(p);}
   }
-  const affected=points.filter(({rest:p})=>p.y>.325 && p.y<1.006 && Math.abs(p.x)<.237);
+  const restoreGirth=thighSections(points,faces),fairLegs=legSurface(points,faces);
+  const supportSections=thighSections(points,faces,true),clearFold=hipClearance(points,faces);
+  const affected=points.filter(({rest:p})=>p.y>.23 && p.y<1.006 && Math.abs(p.x)<.237);
   const edge=new Vector3(),other=new Vector3(),candidate=new Vector3(),cross=new Vector3();
   return function fit(skinMatrix,contact) {
     for(const point of points){
@@ -47,9 +53,11 @@ export function hipSurface(vertices,triangles) {
       const {x,y,z}=p.rest;
       const pad=MathUtils.smootherstep(y,.81,.858)*(1-MathUtils.smootherstep(y,.938,.99))
         *(1-MathUtils.smootherstep(z,-.055,.008))*MathUtils.smootherstep(Math.abs(x),.012,.047);
-      p.anchor=p.sum*(.011+3*marginal**2+1.6*pad);
+      const spacing=p.stencil.length/p.sum;
+      p.density=MathUtils.clamp((.020/spacing)**2,.7,5);
+      p.anchor=p.sum*(.011+3*marginal**2+1.6*pad)/p.density;
     }
-    for(let iteration=0;iteration<95;iteration++){
+    for(let iteration=0;iteration<245;iteration++){
       for(const p of affected){
         if(!p.sum)continue;
         candidate.copy(p.offset).addScaledVector(p.source,p.anchor);
@@ -65,14 +73,34 @@ export function hipSurface(vertices,triangles) {
         *(1-MathUtils.smoothstep(y,.91,.985))*MathUtils.smoothstep(Math.abs(x),.018,.065);
       const kneeCrease=(1-MathUtils.smoothstep(z,-.04,.015))*MathUtils.smoothstep(y,.35,.435)
         *(1-MathUtils.smoothstep(y,.57,.655));
-      p.crease=Math.max(hipCrease,kneeCrease);
+      p.crease=Math.max(hipCrease,kneeCrease)*Math.min(1,p.density/4);
     }
-    for(let pass=0;pass<48;pass++)for(const p of affected){
+    for(let pass=0;pass<200;pass++)for(const p of affected){
       if(!p.crease || !p.sum)continue;
       candidate.set(0,0,0);
       for(const [n,w] of p.stencil)candidate.addScaledVector(n.current,w);
       p.current.lerp(candidate.divideScalar(p.sum),.38*p.crease);
     }
+    // Keep pressure fitting at the hip crease. The knee hinge and femoral
+    // twist controls already carry the lower sections without loss of volume.
+    for(const p of affected){
+      const anterior=MathUtils.smootherstep(p.rest.z,-.015,.07);
+      const lower=MathUtils.lerp(.766,.647,anterior),upper=MathUtils.lerp(.864,.738,anterior);
+      p.current.lerp(p.source,1-MathUtils.smootherstep(p.rest.y,lower,upper));
+    }
+    restoreGirth();
+    fairLegs();
+    supportSections();
+    // Feather the support back into the inguinal crease and popliteal hollow.
+    fairLegs(.32);
+    for(const p of affected){
+      const {y,z}=p.rest;
+      // Preserve the shallow patellar dome above the narrowing front of the tibia.
+      const patella=.0035*Math.exp(-(((y-.497)/.037)**2))*MathUtils.smootherstep(z,.010,.058);
+      const shin=.0028*Math.exp(-(((y-.401)/.058)**2))*MathUtils.smootherstep(z,-.005,.038);
+      p.current.add(edge.set(0,0,patella-shin).applyQuaternion(p.rotation));
+    }
+    clearFold();
     for(const p of points)contact(p.rest,p.current);
     // Use the posed surface normal, carrying the artist's original smoothing
     // offset onto it. Invert the shader's skin matrix for the glTF normal target.

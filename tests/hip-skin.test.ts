@@ -46,7 +46,7 @@ test('both returns keep the waistband clear of the thighs around the twelve-seco
     for(const f of [...waist,...legs])f.bounds.setFromPoints([f.triangle.a,f.triangle.b,f.triangle.c]);
     for(const w of waist)for(const l of legs){
       // Adjacent rings share the fold. Detect contact across distant pieces
-      // of the bind surface, including the shirt hem and both shorts openings.
+      // of the bind surface, including the shirt hem and both leg openings.
       if(w.center.distanceToSquared(l.center)<.12**2 || !w.bounds.intersectsBox(l.bounds))continue;
       assert.ok(!crosses(w.triangle,l.triangle) && !crosses(l.triangle,w.triangle),
         side+' waist intersects thigh at '+time);
