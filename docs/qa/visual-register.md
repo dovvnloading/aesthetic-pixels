@@ -14,8 +14,19 @@ One authored, replayable surf break with mirrored wave directions. The original 
 
 ## Browser evidence and limits
 
+### Current game redesign
+
+The private deployment serves source revision `bf9fe75d9308b96dbd2a17f0d9d13f2a1b858846`. Its [GitHub Actions run passed](https://github.com/dovvnloading/aesthetic-pixels/actions/runs/46426817378).
+
+- [Default daylight gameplay](captures/game-redesign.jpg): immediate entry on the board, island settlement, jetty, compact HUD, and paddle prompt.
+- [Riding view](captures/game-redesign-ride.jpg): the real game frozen at simulation tick 480, showing the standing rider and steer/trim controls.
+
+The redesigned game loaded in connected Chrome without reported console errors or warnings. Opening the game menu and changing the saved light preference to Daylight were exercised. These are actual browser captures of the deployed canvas and interface; no image mockup was substituted for gameplay.
+
+### Earlier interaction checks
+
 Earlier Chrome sessions exercised start, paddling, pause/resume focus, lineup reset, persistent settings, lighting, photo mode and the responsive controls. Actual canvas recordings completed 840 simulation ticks in both directions and returned to float after one ride. The Browser connector cannot download blob URLs and explicitly denied the portable data-URL alternative under its HTTP/HTTPS-only policy. No downloaded video artifact is claimed and no retrieval workaround was attempted.
 
-Earlier still captures in `captures/` belong to the previous visual iteration. The current game presentation replaces that title screen, HUD and coast composition. Tests of the surf model are useful behavioral checks; they do not establish artistic quality.
+Still captures other than `game-redesign*.jpg` belong to the previous visual iteration. The current game presentation replaces that title screen, HUD and coast composition. Tests of the surf model are useful behavioral checks; they do not establish artistic quality.
 
 Physical iOS/Android, Safari/Firefox, a physical gamepad, physical audio listening, completed image/video file transfers, long interactive sessions and representative GPU performance have not been certified. The connected browser's irregular remote timing is not a hardware benchmark.

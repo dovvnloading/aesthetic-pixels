@@ -4,6 +4,8 @@ A small surfing game around a handcrafted island. Open it and you're already on 
 
 **[Play AFTERTIDE](https://aftertide-coastal-surf.lagging.chatgpt.site)** · [Rebuild branch](https://github.com/dovvnloading/aesthetic-pixels/tree/feat/aftertide-cozy-rebuild)
 
+![Daylight gameplay beside the surf hut and timber jetty](docs/qa/captures/game-redesign.jpg)
+
 This rebuild replaces the original flat-water Canvas prototype with a Three.js world and a fixed-step surfing simulation. The original remains intact in `prototype/`. The repository's AGPL-3.0 license is preserved.
 
 ## Play
@@ -62,6 +64,8 @@ The ocean's displaced geometry and board use the same analytic wave field. This 
 ## Review and captures
 
 The default experience contains one replayable authored break with mirrored surfing directions. The repository's wider procedural-world milestones remain separate from this slice. See [the QA register](docs/qa/visual-register.md) for observed results, visual revisions, and untested platforms.
+
+The gameplay captures above and in the QA register were taken from the deployed game at source revision `bf9fe75d9308b96dbd2a17f0d9d13f2a1b858846`.
 
 Deterministic browser views use query parameters, for example:
 
