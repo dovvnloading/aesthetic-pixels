@@ -4,13 +4,14 @@
   "limitations": ["These traces establish simulation behavior; they are not gameplay recordings or visual quality evidence.", "The authored break is finite. Manual return to the lineup and Drift resets belong to the application layer.", "Keyboard, touch, GPU contact, camera comfort, and real-time performance require separate browser verification."],
   "reproduce": "node --experimental-strip-types scripts/replay.ts",
   "sourceHashes": {
-    "src/sim/surf.ts": "5d3c47fe710a8cd22bcf895daf0a23ebfd382a0fa660be27fbbfa436408a7e3d",
+    "src/sim/surf.ts": "bce45efec956875c84dc8ae75f159dabf285484bdbee2d4a7af8a925a3c3d988",
     "src/sim/hull.ts": "fbd5dc077959f2c6fb5be5fe4e153276b781f2ebcbdcdfe273984a4350b08e00",
     "src/sim/board-shape.ts": "1925aec92e59ca92d80a73d8e8436a643b0d7301725f040eb201eb6ccccf6c27",
     "src/sim/waves.ts": "c4ae5240bd1232cc3b158dc62b7cdd287547caf1aefcb24b65449f384354d45b",
     "src/render/longboard.ts": "5c9be80d6aec6790715582fff7fc37225a856e1698f9fb8a1865e02deb9e84d2",
+    "src/qa/replay-input.ts": "5117dc1c4224b30374851b760565df775208dca80347569dee365dacfa4615ab",
     "scripts/hull-contact.ts": "c2e77b1da9417a84450913ab89fc1912711f8488f72f947a86577cdfca34e247",
-    "scripts/replay.ts": "88dda1b9337b14dccdb4d2e4f2bc76417f02dd9b5007249552f804a5b7247401"
+    "scripts/replay.ts": "ffb205e3fbccf8a55cfb5509e94ee9e6aec2dceaecac02ce342b1a0a2a224b33"
   },
   "fixedStepSeconds": 0.016666666666666666,
   "durationSeconds": 14,

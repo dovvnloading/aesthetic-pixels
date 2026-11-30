@@ -23,6 +23,9 @@ export interface SurfState {
   /** World roll and the rider's lean relative to the supporting water. */
   bank: number;
   railAngle: number;
+  hipBalance: number;
+  shoulderBalance: number;
+  armBalance: number;
   waterSpeed: number;
   pitch: number;
   mode: SurfMode;
@@ -73,9 +76,11 @@ export class SurfSimulation {
   private initialState(direction: 1 | -1, time = 0): SurfState {
     const x = -10 * direction;
     const surface=sampleWave(x,0,time,direction);
+    const bank=Math.atan(surface.dx)+direction*.067;
     return {
       time, x, y: surface.height-.014, z: 0,
-      vx: 0, vz: 0, yaw: 0, railAngle:0, waterSpeed:0, bank: Math.atan(surface.dx)+direction*.067, pitch: Math.atan(surface.dz)+.055,
+      vx: 0, vz: 0, yaw: 0, railAngle:0, waterSpeed:0, bank, pitch: Math.atan(surface.dz)+.055,
+      hipBalance:bank, shoulderBalance:bank, armBalance:bank,
       mode: 'float', modeTime: 0, paddlePosture: 0, rideTime: 0, rideDistance: 0,
       totalDistance: 0, rides: 0, bestRide: 0, waveIndex: null,
       breakDirection: direction, face: 0, energy: 0, spray: 0,
@@ -280,6 +285,12 @@ export class SurfSimulation {
     s.waterSpeed=Math.hypot(s.vx-flow.x,s.vz-flow.z);
     s.railAngle=damp(s.railAngle,rollDemand,6.5,dt);
     this.hull.update(s,s.railAngle,strokeMoment,s.waterSpeed,dt);
+    // The rider anticipates part of a commanded turn. The uncommanded roll
+    // travels from the loaded hip through the ribs and on into the free arm.
+    const roll=clamp(s.bank-.38*s.railAngle,-.62,.62);
+    s.hipBalance=damp(s.hipBalance,roll,11,dt);
+    s.shoulderBalance=damp(s.shoulderBalance,s.hipBalance,8.4,dt);
+    s.armBalance=damp(s.armBalance,s.shoulderBalance,6.3,dt);
     s.face = wave.face;
     s.energy = wave.energy;
   }

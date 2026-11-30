@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PADDLE_CYCLE_SECONDS, type SurfState } from '../sim/surf.ts';
+import {createSurferBalance} from './surfer-balance.ts';
 
 type SurferMode = SurfState['mode'];
 const smooth = THREE.MathUtils.smootherstep;
@@ -8,6 +9,7 @@ const isPaddling = (mode: SurferMode) => mode === 'paddle' || mode === 'approach
 /** The sim clock drives the clips, so paused frames, photo mode and replay use the same pose. */
 export function createSurferAnimator(body: THREE.Object3D, clips: THREE.AnimationClip[], skeleton: THREE.Skeleton) {
   const mixer = new THREE.AnimationMixer(body);
+  const balance=createSurferBalance(body,skeleton);
   const actions = new Map(clips.map(clip => {
     const action = mixer.clipAction(clip).play();
     action.paused = true;
@@ -39,6 +41,7 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
   let previousTime = NaN, previousMode: SurferMode = 'float', previousSide = 0;
   let previousAge = 0, previousMount = 0, catchMount = 1;
   let transitionStart = 0, transitionLength = 0;
+  let lineupOrigin=0;
   const braceTime=.20;
   // The low recovery retraces mount -> glide -> brace -> pop in board space.
   // Reversing this path keeps a wet hand outside the rail at any interruption.
@@ -49,12 +52,13 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
     const mount=THREE.MathUtils.lerp(from,1,finish);
     const stroke=smooth(from,.92,1)*(1-finish);
     const seat=1-smooth(mount,0,.05);
-    sample('Lineup'+side,time,seat,true);
+    sample('Lineup'+side,time-lineupOrigin,seat,true);
     sample('PaddleOut'+side,mount*entryLength,Math.max(0,1-stroke-seat));
     sample('Paddle',time+(side==='Left'?PADDLE_CYCLE_SECONDS/2:0),stroke,true);
   }
 
   function update(s: SurfState) {
+    balance.restore();
     const elapsed = s.time - previousTime;
     const seek = !Number.isFinite(elapsed) || elapsed < 0 || elapsed > .35 || s.breakDirection !== previousSide;
     const paddle = isPaddling(s.mode);
@@ -62,6 +66,7 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
     if (seek) {
       transitionLength = 0;
       unwind=undefined;catchMount=1;
+      lineupOrigin=0;
     } else if (s.mode !== previousMode) {
       const exiting=s.mode==='kickout'||s.mode==='recovery';
       const low=isPaddling(previousMode)||previousMode==='float'||previousMode==='catch'||previousMode==='popup';
@@ -86,12 +91,15 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
       }
     }
 
+    if(s.mode==='recovery' && !unwind){
+      lineupOrigin=s.time-s.modeTime+actions.get('Settle'+side)!.getClip().duration;
+    }
     for (const action of actions.values()) action.weight = 0;
     if (s.mode === 'float' || paddle) {
       const mount = s.paddlePosture;
       const seated = 1 - smooth(mount,0,.05);
       const strokes = smooth(mount,.92,1);
-      sample('Lineup'+side,s.time,seated,true);
+      sample('Lineup'+side,s.time-lineupOrigin,seated,true);
       sample('PaddleOut'+side,mount*entryLength,1-seated-strokes);
       sample('Paddle',s.time+(side==='Left'?PADDLE_CYCLE_SECONDS/2:0),strokes,true);
     } else if (s.mode === 'catch') {
@@ -115,15 +123,15 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
         else {
           const breathe=smooth(-distance,0,.32);
           sample('PaddleOut'+side,distance,1-breathe);
-          sample('Lineup'+side,s.time,breathe,true);
+          sample('Lineup'+side,s.time-lineupOrigin,breathe,true);
         }
       }
     } else if (s.mode === 'kickout') sample('KickOut',s.modeTime);
     else {
       const length=actions.get('Settle'+side)!.getClip().duration;
-      const breathe=smooth(s.modeTime,length,length+.32);
+      const breathe=smooth(s.modeTime,length,length+.10);
       sample('Settle'+side,s.modeTime,1-breathe);
-      sample('Lineup'+side,s.time,breathe,true);
+      sample('Lineup'+side,s.time-lineupOrigin,breathe,true);
     }
     interrupted.weight = 0;
     if (transitionLength > 0) {
@@ -134,6 +142,7 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
       } else transitionLength = 0;
     }
     mixer.update(0);
+    balance.apply(s);
     previousTime = s.time;
     previousAge = s.modeTime;
     previousMount = s.paddlePosture;

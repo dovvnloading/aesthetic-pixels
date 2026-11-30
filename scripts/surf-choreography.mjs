@@ -29,6 +29,22 @@ function sequence(t, keys) {
   return keys.at(-1)[1];
 }
 
+// The hand passes through these marks with a shared velocity on either side.
+// A release or a plant is the only point where its velocity goes to zero.
+function reachPath(t, keys) {
+  if(t<=keys[0][0])return [...keys[0][1]];
+  const i=keys.findIndex(([time])=>time>=t);
+  if(i<0)return [...keys.at(-1)[1]];
+  const [a,from]=keys[i-1],[b,to]=keys[i];
+  const prev=keys[Math.max(0,i-2)],next=keys[Math.min(keys.length-1,i+1)];
+  const u=(t-a)/(b-a),v=1-u;
+  return from.map((value,j)=>{
+    const incoming=i===1?0:(to[j]-prev[1][j])*(b-a)/(b-prev[0]);
+    const outgoing=i===keys.length-1?0:(next[1][j]-value)*(b-a)/(next[0]-a);
+    return v*v*(1+2*u)*value+u*u*(3-2*u)*to[j]+u*v*(v*incoming-u*outgoing);
+  });
+}
+
 export const seatedShift=.55;
 const sides=['Left','Right'];
 function seated(t,d) {
@@ -137,8 +153,8 @@ function ride(phase,rail=0) {
     LeftFoot:[.063,.117,.374], RightFoot:[-.047,.120,-.352],
     LeftSole:[0,-.91,0],RightSole:[0,-1.55,0],LeftFreeAnkle:[0],RightFreeAnkle:[0],
     LeftKnee:[-.73,-.12,.83],RightKnee:[-.96,0,-.15],
-    LeftHand:[-.085-.18*rail,.967+.102*swell+.19*rail,.544-.088*rail],
-    RightHand:[.136-.22*rail,.974-.09*swell-.205*rail,-.49+.08*rail],
+    LeftHand:[-.045-.16*rail+.046*follow,.91+.087*swell+.18*rail,.48-.088*rail+.037*follow],
+    RightHand:[.04-.21*rail-.053*swell,.86-.072*follow-.19*rail,-.426+.08*rail+.041*swell],
     LeftElbow:[.89,-.31,.26],RightElbow:[.93,-.29,-.22],
     LeftFingers:[-.18,-.48,.89],RightFingers:[-.18,-.38,-.90],
   };
@@ -165,6 +181,9 @@ land.hips=[.016,.481,.008];land.pelvis=[.55,-1.17,-.03];land.chest=[.13,.37,0];l
 land.LeftHand=[-.075,.41,.46];land.RightHand=[-.47,.47,-.20];land.RightElbow=[-.98,.05,-.55];
 function pop(t) {
   const p=sequence(t,[[0,prone],[.21,press],[.47,tuck],[.66,land],[1,trim]]);
+  for(const joint of ['hips','pelvis','chest','head']){
+    p[joint]=reachPath(t,[[0,prone[joint]],[.21,press[joint]],[.47,tuck[joint]],[.66,land[joint]],[1,trim[joint]]]);
+  }
   // Sweep the leading ankle around the hip as the rear sole takes the load.
   // A straight line from tail to nose passes through the flexed knee.
   for(const side of sides) {
@@ -179,8 +198,15 @@ function pop(t) {
     p[side+'Knee'][0]+=sign*1.26*arc;
     p[side+'Knee'][2]+=.72*arc;
   }
-  const swing=smooth(t,.35,.91);
-  p.RightHand[0]-=.15*Math.sin(Math.PI*swing);
+  // Unweight the leading palm as the rear foot finds the deck. The trailing
+  // palm pushes a beat longer, then sweeps around the hip on a lower arc.
+  p.LeftHand=reachPath(t,[[.29,prone.LeftHand],[.46,[.26,.22,.48]],
+    [.66,[.13,.58,.54]],[.83,[.045,.80,.54]],[1,trim.LeftHand]]);
+  p.RightHand=reachPath(t,[[.40,prone.RightHand],[.53,[-.38,.22,.25]],
+    [.66,[-.40,.46,-.015]],[.77,[-.29,.64,-.21]],[.90,[-.105,.80,-.38]],[1,trim.RightHand]]);
+  p.LeftElbow=reachPath(t,[[.27,prone.LeftElbow],[.55,[.86,.04,-.20]],[1,trim.LeftElbow]]);
+  p.RightElbow=reachPath(t,[[.36,prone.RightElbow],[.54,[-.68,-.15,-.73]],
+    [.70,[.15,-.48,-.82]],[.84,trim.RightElbow]]);
   const release=smooth(t,.33,.96);
   p.RightFingers=blendVector(prone.RightFingers,trim.RightFingers,release);
   p.RightFingers[0]-=.68*Math.sin(Math.PI*release);
@@ -200,7 +226,7 @@ export const correctivePoses=[];
 export const choreography=[
   {name:'Paddle',seconds:PADDLE_CYCLE_SECONDS,pose:t=>paddle(t%1)},
   {name:'Catch',seconds:.20,pose:t=>blend(glide,prone,smooth(t,0,1))},
-  {name:'PopUp',seconds:.8,pose:t=>pop(Math.min(t/.87,1))},
+  {name:'PopUp',seconds:.8,pose:pop},
   {name:'Trim',seconds:3.2,pose:t=>ride(t)},
   {name:'CarveLeft',seconds:3.2,pose:t=>ride(t,-1)},
   {name:'CarveRight',seconds:3.2,pose:t=>ride(t,1)},
@@ -250,7 +276,7 @@ for(const d of [1,-1]) {
   stepOut.LeftHand=[.267,.51,.20];stepOut.RightHand=[-.54,.62,-.13];
   perch.hips=[-d*.086,.133,-.236];perch.pelvis=[-.01,-.37*d,.025*d];perch.chest=[.075,.04*d,0];
   perch[near+'Foot']=[-d*.51,-.105,.07];
-  perch[far+'Foot']=d===1?[.104,.11,.449]:[-.31,.104,.452];
+  perch[far+'Foot']=d===1?[.104,.11,.449]:[-.14,.109,.452];
   perch[near+'Knee']=[-d*.65,.14,.8];perch[far+'Knee']=[d*.42,.75,.75];
   perch[near+'Hand']=[-d*.402,.441,.005];perch[far+'Hand']=[d*.233,.213,-.319];
   perch[far+'Fingers']=[d*.69,-.43,.58];
@@ -258,15 +284,30 @@ for(const d of [1,-1]) {
   function settle(time) {
     const t=Math.min(time+.14*smooth(time,.67,.86),1);
     const p=sequence(t,[[0,lowered],[.33,stepOut],[.67,perch],[1,sit]]);
+    for(const joint of ['hips','pelvis','chest','head']){
+      p[joint]=reachPath(t,[[0,lowered[joint]],[.33,stepOut[joint]],[.67,perch[joint]],[1,sit[joint]]]);
+    }
     p.hips[1]+=.075*Math.sin(Math.PI*smooth(t,.33,.67))**2;
-    const reach=Math.sin(Math.PI*smooth(t,.06,1));
-    p[near+'Hand'][1]+=.095*reach;
-    p[near+'Hand'][0]-=d*.06*reach;
+    // The supporting hand reaches behind the seat before contact. The free
+    // arm opens over the rail and draws back to the thigh after the pelvis lands.
+    p[far+'Hand']=reachPath(time,[[0,lowered[far+'Hand']],[.31,stepOut[far+'Hand']],
+      [.55,[d*.32,.406,-.22]],[.68,[d*.246,.213,-.35]],[.835,sit[far+'Hand']]]);
+    p[near+'Hand']=reachPath(time,[[0,lowered[near+'Hand']],[.29,stepOut[near+'Hand']],
+      [.55,[-d*.58,.605,-.20]],[.78,[-d*.57,.445,-.25]],
+      [.96,[-d*.48,.35,-.20]],[1.20,sit[near+'Hand']]]);
+    p[near+'Elbow']=reachPath(time,[[0,lowered[near+'Elbow']],
+      [.55,[-d*.46,-.44,-.58]],[.85,[-d*.44,-.45,-.43]],[1.20,sit[near+'Elbow']]]);
+    p[near+'Fingers']=reachPath(time,[[0,lowered[near+'Fingers']],
+      [.55,[-d*.74,-.28,-.23]],[.85,[-d*.82,-.31,.18]],[1.20,sit[near+'Fingers']]]);
+    p[near+'RelaxedWrist']=[.75*smooth(time,.27,.55)*(1-smooth(time,.90,1.20))];
     if(d<0){
-      const lift=smooth(t,.33,.67);
-      p.LeftFoot[0]+=.18*Math.sin(lift*Math.PI);
-      p.RightFoot[0]-=.14*Math.sin(lift*Math.PI);
-      p.RightFoot[1]+=.032*Math.sin(smooth(t,.67,1)*Math.PI);
+      // In regular stance the lead foot becomes the dangling leg on this
+      // break. Keep it under load until the other sole is back on the nose.
+      p.RightFoot=reachPath(t,[[0,lowered.RightFoot],[.19,[-.347,.15,-.24]],
+        [.30,[-.398,.175,.08]],[.425,[-.165,.105,.35]],[.67,perch.RightFoot],[1,sit.RightFoot]]);
+      p.LeftFoot[0]+=.18*Math.sin(smooth(t,.33,.67)*Math.PI);
+      const openKnee=smooth(t,.29,.40)*(1-smooth(t,.47,.62));
+      p.LeftKnee[0]+=.78*openKnee;p.LeftKnee[1]-=.36*openKnee;
     }
     if(t>.33 && t<.67){
       const w=smooth(t,.33,.50)*(1-smooth(t,.50,.67));
@@ -280,12 +321,18 @@ for(const d of [1,-1]) {
     p.pelvis[2]+=.045*d*catchWeight*(1-t);
     p.chest[0]+=.13*catchWeight;p.chest[2]+=.17*d*catchWeight;
     p.head[0]-=.06*catchWeight;p.head[2]-=.075*d*catchWeight;
+    // Breath and gaze continue through the hand's follow-through and arrive
+    // at the beginning of the seated loop with the loop's own velocity.
+    const breathing=seated((time-1.20)*1.62,d),rest=smooth(time,.85,1.11);
+    for(const key of ['hips','pelvis','chest','head','breath','balance']){
+      p[key]=blendVector(p[key],breathing[key],rest);
+    }
     return p;
   }
   correctivePoses.push({side,sit,lowSeat:seated(5.25,d),highSeat:seated(1.75,d),fold,gather,perch,stepOut,lowered,transfer:settle(.50)});
   choreography.push(
     {name:'Lineup'+side,seconds:7,pose:t=>seated(t*7,d)},
     {name:'PaddleOut'+side,seconds:PADDLE_OUT_SECONDS,pose:mount},
-    {name:'Settle'+side,seconds:1.62,pose:settle},
+    {name:'Settle'+side,seconds:1.62*1.20,pose:t=>settle(t*1.20)},
   );
 }

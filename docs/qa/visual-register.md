@@ -2,7 +2,7 @@
 
 ## Gameplay captures
 
-The screenshots and recordings below come from the running WebGL game. The gameplay captures use the current build. Earlier close-ups document the individual contact and skinning corrections.
+The screenshots and recordings below come from the running WebGL game. The full rides, pop-up and return use the current build. The board comparison and earlier close-ups document the individual hull and skinning corrections.
 
 | Scene | Capture |
 | --- | --- |
@@ -18,7 +18,7 @@ The screenshots and recordings below come from the running WebGL game. The gamep
 | Wrist deformation | [Left and right wrists through the ride at normal speed](plover-point/wrist-motion.mp4) |
 | Board on the water | [Matched before and after, 1x gameplay](plover-point/board-motion.mp4) |
 | Moving contacts | [Board and rider close-ups](plover-point/board-contact.jpg) |
-| Character animation | [14-second close-up with stereo game audio](plover-point/surfer-motion.mp4), cropped from a 2048 � 1152 gameplay recording. |
+| Character animation | [14-second close-up with stereo game audio](plover-point/surfer-motion.mp4), cropped from a 2048 × 1152 gameplay recording. |
 | Complete rides | [Right-hand break](plover-point/right-ride.webm) · [Left-hand break](plover-point/left-ride.webm) |
 | Previous build | [Island renderer](captures/game-redesign-ride.jpg) |
 
@@ -39,13 +39,17 @@ The bow and tail inspection cameras follow the pelvis during recovery. Run `node
 
 The chest and upper glutes move in their attachment frames. The ribcage carries inhalation, the shoulder blades rotate with reach, and the lower glute surface compresses on the deck. A damped spring responds to the acceleration of each attachment in board space. The baker stores that motion in the GLB. Run `node scripts/review-rider.mjs --tissue` for the weight map, fourteen-second ride and seven-second breathing loop.
 
-The wrist pivots sit inside the narrowest part of the mesh. Forearm roll, wrist flexion and the heel of each palm distribute rotation across successive rings. The planted palm follows the camber after the hips take the load. Use `--wrists` for paired close-ups and `--gameplay` to render the pop-up and return through the default camera, one frame per simulation tick. The return runs from 00:10.40 to 00:13.60 at 60 fps.
+The wrist pivots sit inside the narrowest part of the mesh. Forearm roll, wrist flexion and the heel of each palm distribute rotation across successive rings. The planted palm follows the camber after the hips take the load. Use `--wrists` for paired close-ups and `--gameplay` to render the pop-up and return through the default camera, one frame per simulation tick. The pop-up runs from 00:03.25 to 00:04.85 and the return from 00:10.40 to 00:13.60. Both recordings run at 60 fps. A 1.6× inset enlarges the rider from the same frame.
 
 The board comparison shows a passing swell in the lineup, followed by the same paddle, turns and kick-out on both builds. Both panels use the same fixed crop of the gameplay camera. Run `node scripts/review-rider.mjs --hull` for the ride and add `--lineup` for the seated swell. Each exported frame advances the simulation by two ticks at 60 Hz. Play the sequence at 30 fps.
 
 Ten samples across the length and width of the board apply buoyancy and damping according to local immersion and water velocity. Pressure falls away as each rail lifts clear. Alternating strokes load opposite rails, the feet briefly compress the hull into the face on landing, and the fin carries residual turning speed into recovery. The replay trace records the deepest sampled hull point and the freeboard along the middle of the deck against the nearby water triangles.
 
+The moving hull drives lateral weight transfer at 60 Hz. The pelvis responds first, then the ribcage and free arm. The shoulder blade adjusts to keep the bearing palm in reach. The feet keep their authored deck positions as the torso moves. On the left-hand return the rear foot reaches the nose before the lead leg swings outside the rail.
+
 ## Executed checks
+
+- Both filmed rides check the skinned waistband and thighs through the return. The tests also compare the live pose with the same pose on the same pitch with its roll response removed. Near the end of the pop-up the hips shift about 4.6 cm and the base of the neck about 11 cm across the board. The wrist, elbow and pelvis are sampled on every return tick to catch abrupt jumps.
 
 - The board tests cover 64 steering and trim schedules across both breaks, with interrupted exits and late catches. The full-ride traces check hull contact at 60 Hz. In the two matched rides, the center deck briefly dipped about 1 cm below the surface during recovery.
 - The 60 Hz simulation tests cover catch timing, paddle power, rail turns, recovery, mirrored directions, framerate independence and the next wave set. The full suite also exercises preferences and prototype preservation.

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { SurfSimulation, type SurfInput, type SurfState } from '../src/sim/surf.ts';
 import { sampleWave, WAVE } from '../src/sim/waves.ts';
 
+import {replayInput} from '../src/qa/replay-input.ts';
 import { hullContactSampler } from './hull-contact.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -15,16 +16,9 @@ const idle: SurfInput = { steer: 0, paddle: false, trim: 0, kickOut: false, assi
 const round = (value: number) => Number(value.toFixed(6));
 
 function inputAt(tick: number, direction: 1 | -1, whitewater: boolean): SurfInput {
-  if (tick < 270) return { ...idle, paddle: true };
-  if (whitewater) {
-    if (tick < 480) return { ...idle, steer: -direction };
-    if (tick < 660) return { ...idle, steer: direction, trim: -1 };
-    return idle;
-  }
-  if (tick >= 330 && tick < 390) return { ...idle, steer: -0.8 * direction };
-  if (tick >= 390 && tick < 480) return { ...idle, steer: 0.8 * direction };
-  if (tick >= 480 && tick < 528) return { ...idle, steer: -0.25 * direction };
-  if (tick === 552) return { ...idle, kickOut: true };
+  if (!whitewater || tick < 270) return replayInput(tick, direction);
+  if (tick < 480) return { ...idle, steer: -direction };
+  if (tick < 660) return { ...idle, steer: direction, trim: -1 };
   return idle;
 }
 
@@ -107,7 +101,7 @@ for (let i = 0; i < right.frames.length; i++) {
 }
 if (mirrorError > 1e-9) throw new Error(`Mirrored replay differs by ${mirrorError} metres.`);
 
-const sourceHashes = Object.fromEntries(['src/sim/surf.ts','src/sim/hull.ts','src/sim/board-shape.ts','src/sim/waves.ts','src/render/longboard.ts','scripts/hull-contact.ts','scripts/replay.ts'].map(path => [
+const sourceHashes = Object.fromEntries(['src/sim/surf.ts','src/sim/hull.ts','src/sim/board-shape.ts','src/sim/waves.ts','src/render/longboard.ts','src/qa/replay-input.ts','scripts/hull-contact.ts','scripts/replay.ts'].map(path => [
   path, createHash('sha256').update(readFileSync(resolve(root, path))).digest('hex'),
 ]));
 const artifact = {

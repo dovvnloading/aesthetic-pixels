@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import url from '../src/art/plover-surfer.glb?url';
 import { SurfSimulation } from '../src/sim/surf.ts';
-import { replayInput } from '../src/qa/lab.ts';
+import { replayInput } from '../src/qa/replay-input.ts';
 import { createRider } from '../src/render/rider.ts';
 import { createSurferAnimator } from '../src/render/surfer-animation.ts';
 

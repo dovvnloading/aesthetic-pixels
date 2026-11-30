@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AnimationMixer, Box3, Ray, Triangle, Vector3 } from 'three';
+import {SurfSimulation} from '../src/sim/surf.ts';
+import {replayInput} from '../src/qa/replay-input.ts';
 import { contactRig } from '../scripts/rider-contact.mjs';
 
 test('both returns keep the waistband clear of the thighs around the twelve-second replay frame',async()=>{
-  const {scene,mesh,animations}=await contactRig();
+  const {scene,mesh,animations,animator}=await contactRig();
   const mixer=new AnimationMixer(scene),model=mesh.geometry;
   const xyz=model.attributes.position,indices=model.index!;
   const rest=Array.from({length:xyz.count},(_,i)=>new Vector3().fromBufferAttribute(xyz,i));
@@ -39,24 +41,34 @@ test('both returns keep the waistband clear of the thighs around the twelve-seco
     return false;
   }
   assert.ok(edges.size>100 && waist.length>100 && legs.length>100);
+  function checkSurface(side:string,time:number){
+    for(const j of used)mesh.getVertexPosition(j,posed[j]);
+    for(const f of [...waist,...legs])f.bounds.setFromPoints([f.triangle.a,f.triangle.b,f.triangle.c]);
+    for(const w of waist)for(const l of legs){
+      // Adjacent rings share the fold. Detect contact across distant pieces
+      // of the bind surface, including the shirt hem and both shorts openings.
+      if(w.center.distanceToSquared(l.center)<.12**2 || !w.bounds.intersectsBox(l.bounds))continue;
+      assert.ok(!crosses(w.triangle,l.triangle) && !crosses(l.triangle,w.triangle),
+        side+' waist intersects thigh at '+time);
+    }
+    const strain=[...edges.values()].map(e=>posed[e.a].distanceTo(posed[e.b])/e.length).sort((a,b)=>a-b);
+    assert.ok(strain[Math.floor(strain.length*.95)]<1.28,side+' waistband stretched at '+time);
+  }
   for(const side of ['Right','Left']){
     const clip=animations.find(c=>c.name==='Settle'+side)!;
     const action=mixer.clipAction(clip).play();action.paused=true;
     // The reported frame is 1.483 seconds into the recovery clip.
     for(let i=0;i<=30;i++){
       action.time=.77+i*(clip.duration-.77)/30;mixer.update(0);scene.updateMatrixWorld(true);
-      for(const j of used)mesh.getVertexPosition(j,posed[j]);
-      for(const f of [...waist,...legs])f.bounds.setFromPoints([f.triangle.a,f.triangle.b,f.triangle.c]);
-      for(const w of waist)for(const l of legs){
-        // Adjacent rings share the fold. Detect contact across distant pieces
-        // of the bind surface, including the shirt hem and both shorts openings.
-        if(w.center.distanceToSquared(l.center)<.12**2 || !w.bounds.intersectsBox(l.bounds))continue;
-        assert.ok(!crosses(w.triangle,l.triangle) && !crosses(l.triangle,w.triangle),
-          side+' waist intersects thigh at '+action.time);
-      }
-      const strain=[...edges.values()].map(e=>posed[e.a].distanceTo(posed[e.b])/e.length).sort((a,b)=>a-b);
-      assert.ok(strain[Math.floor(strain.length*.95)]<1.28,side+' waistband stretched at '+action.time);
+      checkSurface(side,action.time);
     }
     action.stop();
+    const direction=side==='Right'?1:-1,sim=new SurfSimulation(direction);
+    for(let tick=1;tick<=760;tick++){
+      sim.step(replayInput(tick-1,direction));animator.update(sim.state);
+      if(tick>=670 && tick%2===0){
+        scene.updateMatrixWorld(true);checkSurface(side,sim.state.time);
+      }
+    }
   }
 });

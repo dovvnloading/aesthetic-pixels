@@ -2,7 +2,7 @@ import {CoastalRenderer} from '../src/render/renderer.ts';
 import {loadSurfer} from '../src/render/surfer.ts';
 import {loadPaintings} from '../src/render/paint.ts';
 import {SurfSimulation} from '../src/sim/surf.ts';
-import {replayInput} from '../src/qa/lab.ts';
+import {replayInput} from '../src/qa/replay-input.ts';
 
 // Render every simulation tick with the production camera. The capture clock
 // stays at 60 fps even if the recording machine needs longer to draw a frame.

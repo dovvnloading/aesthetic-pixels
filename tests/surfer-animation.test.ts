@@ -3,6 +3,57 @@ import assert from 'node:assert/strict';
 import { contactRig as rig } from '../scripts/rider-contact.mjs';
 import * as THREE from 'three';
 import { SurfSimulation, PADDLE_CYCLE_SECONDS, PADDLE_OUT_SECONDS } from '../src/sim/surf.ts';
+import {replayInput} from '../src/qa/replay-input.ts';
+
+test('the pop-up releases one hand before the other and arrives continuously in trim', async()=>{
+  const {scene,mesh,animations}=await rig(),mixer=new THREE.AnimationMixer(scene);
+  const pop=animations.find(c=>c.name==='PopUp')!,trim=animations.find(c=>c.name==='Trim')!;
+  const action=mixer.clipAction(pop).play();action.paused=true;
+  action.time=.34;mixer.update(0);
+  const wristHeight=(side:string)=>mesh.skeleton.getBoneByName(side+'Hand')!.getWorldPosition(new THREE.Vector3()).y;
+  assert.ok(wristHeight('Left')-wristHeight('Right')>.08);
+  for(const final of pop.tracks.filter(t=>/Arm|Hand|WristFlex|PalmHeel/.test(t.name) && t.name.endsWith('.quaternion'))){
+    const initial=trim.tracks.find(t=>t.name===final.name)!;
+    const end=new THREE.Quaternion().fromArray(final.values,final.values.length-4).normalize();
+    assert.ok(end.angleTo(new THREE.Quaternion().fromArray(initial.values).normalize())<.01,final.name+' jumps into trim');
+  }
+});
+
+test('on both filmed breaks the rider counters actual hull roll and transfers support through the seated return',async()=>{
+  const {animator,mesh,measure}=await rig();
+  const point=(name:string)=>mesh.skeleton.getBoneByName(name)!.getWorldPosition(new THREE.Vector3());
+  const joints=['Hips','neck','LeftFoot','RightFoot','LeftForeArm','RightForeArm','LeftHand','RightHand'];
+  for(const direction of [1,-1] as const){
+    const sim=new SurfSimulation(direction),brace=direction===1?'Left':'Right',free=direction===1?'RightHand':'LeftHand';
+    let last:THREE.Vector3[]|undefined,handAtSeat:THREE.Vector3|undefined;
+    for(let tick=1;tick<=780;tick++){
+      sim.step(replayInput(tick-1,direction));const s=sim.state;
+      animator.update(s);const posed=joints.map(point);
+      if(tick===253 || tick===723){
+        // Compare the same input, clip, phase and pitch with the roll response removed.
+        animator.update({...s,hipBalance:0,shoulderBalance:0,armBalance:0});
+        const flat=joints.map(point),sign=Math.sign(s.hipBalance);
+        if(tick===253)assert.ok(sign*(posed[0].x-flat[0].x)>.035,'hips shift over the lifting rail');
+        assert.ok(sign*(posed[1].x-flat[1].x)>(tick===253?.08:.024),'upper body counterbalances');
+        for(const j of [2,3])assert.ok(posed[j].distanceTo(flat[j])<.001,'balance slides the ankle');
+        animator.update(s);
+        if(tick===723){
+          const contacts=measure();
+          assert.ok(Math.abs(contacts[brace+'PalmHeel'].gap)<.0045,'supporting palm failed to take load');
+          handAtSeat=point(free);
+        }
+      }
+      if(tick===741)assert.ok(handAtSeat!.distanceTo(point(free))>.10,'free arm stopped with the seat');
+      if(last && tick>=636 && tick<=756){
+        // A sole used to leave the rail before the other foot bore weight,
+        // dropping the whole body more than eleven centimetres in one tick.
+        assert.ok(posed[0].distanceTo(last[0])<.03,'abrupt pelvic displacement at '+tick);
+        for(const j of [4,5,6,7])assert.ok(posed[j].distanceTo(last[j])<.04,'arm snapped at '+tick);
+      }
+      last=posed;
+    }
+  }
+});
 
 test('the exported paddle, balance and seated cycles close seamlessly', async()=>{
   const {animations}=await rig();

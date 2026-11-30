@@ -321,6 +321,12 @@ function apply(p,fitting=false,lag) {
     arm.bakeDt=sampleInterval;
     solve(arm,handGoal.toArray(),p[side+'Elbow']);
     const fingertip=bones.get(side+'Hand_End'),direction=v(p[side+'Fingers']);
+    const relaxed=p[side+'RelaxedWrist']?.[0];
+    if(relaxed){
+      const shaft=pos(arm.c).sub(pos(arm.b)).normalize();
+      shaft.y-=.16;
+      direction.normalize().lerp(shaft.normalize(),relaxed).normalize();
+    }
     const nominal=p[side+'Hand'];
     const brace=(1-MathUtils.smootherstep(nominal[1],.075,.16))*(1-MathUtils.smootherstep(Math.abs(nominal[0]),.21,.32));
     arm.seatedLoad=seatedLoad;

@@ -1,4 +1,4 @@
-import type { SurfInput } from '../sim/surf.ts';
+import {replayInput} from './replay-input.ts';
 import { SurfSimulation } from '../sim/surf.ts';
 
 interface LabCallbacks {
@@ -17,18 +17,6 @@ interface Recording {
 
 const STEP = 1 / 60;
 const TOTAL_TICKS = 840;
-const IDLE: SurfInput = { steer: 0, paddle: false, trim: 0, kickOut: false, assist: false };
-
-/** Same input schedule as scripts/replay.ts; only actual canvas frames are recorded. */
-export function replayInput(tick: number, direction: 1 | -1): SurfInput {
-  if (tick < 270) return { ...IDLE, paddle: true };
-  if (tick >= 330 && tick < 390) return { ...IDLE, steer: -0.8 * direction };
-  if (tick >= 390 && tick < 480) return { ...IDLE, steer: 0.8 * direction };
-  if (tick >= 480 && tick < 528) return { ...IDLE, steer: -0.25 * direction };
-  if (tick === 552) return { ...IDLE, kickOut: true };
-  return IDLE;
-}
-
 /** Optional browser evidence controls. The application mounts this only for ?lab=1. */
 export class SurfLab {
   private panel: HTMLElement;
