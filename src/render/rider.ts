@@ -1,27 +1,10 @@
 import * as THREE from 'three';
 import type { SurfState } from '../sim/surf.ts';
 import type { loadSurfer } from './surfer.ts';
+import { DECK_HEIGHT, longboardGeometry } from './longboard.ts';
 
-/** The original longboard outline, with a rounded rail and a continuous nose rocker. */
 function longboard() {
-  const outline = new THREE.Shape();
-  outline.moveTo(0,-1.98);
-  outline.bezierCurveTo(.42,-1.85,.62,-.75,.50,.65);
-  outline.quadraticCurveTo(.45,1.36,.29,1.62);
-  outline.lineTo(-.29,1.62);
-  outline.quadraticCurveTo(-.45,1.36,-.50,.65);
-  outline.bezierCurveTo(-.62,-.75,-.42,-1.85,0,-1.98);
-  const geometry = new THREE.ExtrudeGeometry(outline,{
-    depth:.035, bevelEnabled:true, bevelSegments:4, bevelSize:.035, bevelThickness:.027, curveSegments:24,
-  });
-  geometry.rotateX(-Math.PI/2);
-  geometry.scale(.69,1,.85);
-  const vertices=geometry.getAttribute('position');
-  for(let i=0;i<vertices.count;i++){
-    const z=vertices.getZ(i);
-    vertices.setY(i,vertices.getY(i)+.085*Math.pow(Math.abs(z/1.68),3));
-  }
-  geometry.computeVertexNormals();
+  const geometry = longboardGeometry();
   const resin = new THREE.MeshStandardMaterial({color:'#f4dfa7',roughness:.45,metalness:0});
   // Board-local coordinates keep the stringer continuous across the raised nose.
   resin.onBeforeCompile=shader=>{
@@ -41,7 +24,7 @@ export function createRider(surfer: Awaited<ReturnType<typeof loadSurfer>>) {
   const rider=new THREE.Group();
   const board=longboard();
   board.receiveShadow=true;
-  surfer.body.position.y=.064;
+  surfer.body.position.y=DECK_HEIGHT;
   rider.add(board,surfer.body);
   rider.rotation.order='YXZ';
   function update(s: SurfState) {

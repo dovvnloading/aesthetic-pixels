@@ -10,6 +10,8 @@ The screenshots and recordings below come from the running WebGL game. The sourc
 | Seated lineup | [Desktop](plover-point/lineup.jpg) · [Portrait](plover-point/portrait-lineup.jpg) |
 | Paddle | [Prone pose](plover-point/paddle.jpg) |
 | Matched ride | [Daylight](plover-point/day.jpg) · [Sunset](plover-point/dusk.jpg) · [Moonlight](plover-point/moon.jpg) |
+| Seat contact | [Gameplay comparison and inspection cameras](plover-point/seated-contact.jpg) |
+| Moving contacts | [Board and rider close-ups](plover-point/board-contact.jpg) |
 | Character animation | [14-second close-up with stereo game audio](plover-point/surfer-motion.mp4), cropped from a 2048 � 1152 gameplay recording. |
 | Complete rides | [Right-hand break](plover-point/right-ride.webm) · [Left-hand break](plover-point/left-ride.webm) |
 | Previous build | [Island renderer](captures/game-redesign-ride.jpg) |
@@ -23,10 +25,12 @@ The screenshots and recordings below come from the running WebGL game. The sourc
 | Texture projection produced stretched vertical marks on steep faces. | Limited projected refraction and added world-space painted surface detail. The lip geometry follows the reef's changing crest. | Compared the initial and revised daylight ride, then reviewed the moving sequence. |
 | The board covered parts of the standing rider's feet. | The board follows the simulated heading, pitch and bank. The leg rig places each foot on the deck through the standing and carving poses. | Inspected both planted feet during mid-ride. |
 
+The seated surfer rests one calf over the rail and the opposite foot on deck. The tail camera shows the lower edge of the shorts against the board. The underside and overhead views show the submerged paddle stroke clearing the rail. Reproduce the isolated camera views with `node scripts/review-rider.mjs` and a Playwright Chromium installation.
+
 ## Executed checks
 
 - The 60 Hz simulation tests cover catch timing, paddle power, rail turns, recovery, mirrored directions, framerate independence and the next wave set. The full suite also exercises preferences and prototype preservation.
-- The character tests load the exported GLB, measure sole clearance during transitions and check ankle drift through both carving blends. They also check the loop seams, frozen photo frames and leg skin weights.
+- The character tests compare the skinned surface of the exported GLB with triangles of the rendered longboard between animation keys. Separate checks track the rear and center seam of the shorts through both idle loops, entering and interrupting strokes, ankle drift, loop seams and frozen photo frames. The seated contact samples span more than 24 cm across the deck and 5 cm along it.
 - Both gameplay recordings include the stereo game mix with the Studio score and reactive water effects.
 - Both deterministic recorded routes contain a catch, a pop-up, two steering reversals, a kick-out, recovery and a return to the lineup. The recorded scripts each completed one ride. The corresponding simulation trace measured 27.59 m down the line.
 - Playwright opened the self-contained production HTML directly from disk with networking disabled. The desktop path exercised actual keyboard controls, audio activation, lighting and settings persistence, pause, photo export and Drift.

@@ -45,10 +45,10 @@ export class CoastalRenderer {
     this.renderer.setClearColor(0x598f9a);
     this.lip=createWhitewater(art);this.sea=createWater(art);this.actor=createRider(surfer);
     this.sun.castShadow=true;
-    this.sun.shadow.mapSize.set(512,512);
+    this.sun.shadow.mapSize.set(1024,1024);
     Object.assign(this.sun.shadow.camera,{left:-2.3,right:2.3,top:2.3,bottom:-2.3,near:.1,far:18});
     this.sun.shadow.camera.updateProjectionMatrix();
-    this.sun.shadow.normalBias=.009;
+    this.sun.shadow.normalBias=.002;
     this.renderer.shadowMap.enabled=true;
     this.renderer.shadowMap.type=THREE.PCFShadowMap;
     this.scene.add(this.sun.target);

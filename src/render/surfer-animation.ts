@@ -32,8 +32,22 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
   interrupted.weight = 0;
   const entryLength = actions.get('PaddleOutRight')!.getClip().duration;
   let previousTime = NaN, previousMode: SurferMode = 'float', previousSide = 0;
-  let previousAge = 0, previousMount = 0;
-  let transitionStart = 0, transitionLength = 0, lowRecovery = false, lowExit = false;
+  let previousAge = 0, previousMount = 0, catchMount = 1;
+  let transitionStart = 0, transitionLength = 0;
+  const braceTime=.20;
+  // The low recovery retraces mount -> glide -> brace -> pop in board space.
+  // Reversing this path keeps a wet hand outside the rail at any interruption.
+  let unwind: {start:number, distance:number, gatherAge:number, gatherMount:number, speed:number} | undefined;
+
+  function gather(side:string,time:number,age:number,from:number) {
+    const finish=smooth(age,0,braceTime);
+    const mount=THREE.MathUtils.lerp(from,1,finish);
+    const stroke=smooth(from,.92,1)*(1-finish);
+    const seat=1-smooth(mount,0,.05);
+    sample('Lineup'+side,time,seat,true);
+    sample('PaddleOut'+side,mount*entryLength,Math.max(0,1-stroke-seat));
+    sample('Paddle',time,stroke,true);
+  }
 
   function update(s: SurfState) {
     const elapsed = s.time - previousTime;
@@ -42,15 +56,23 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
     const side = s.breakDirection === 1 ? 'Right' : 'Left';
     if (seek) {
       transitionLength = 0;
-      lowRecovery = lowExit = false;
+      unwind=undefined;catchMount=1;
     } else if (s.mode !== previousMode) {
-      // Interrupted moves start from the pose actually visible on the previous frame.
-      const stillProne = isPaddling(previousMode) || previousMode === 'catch' || previousMode === 'float'
-        || (previousMode === 'popup' && previousAge < .33);
-      if (s.mode === 'kickout') lowExit = stillProne;
-      if (s.mode === 'recovery') lowRecovery = stillProne || (previousMode === 'kickout' && lowExit);
-      const earlyCatch = s.mode === 'catch' && previousMount < .98;
-      if (s.mode === 'kickout' || s.mode === 'recovery' || earlyCatch) {
+      const exiting=s.mode==='kickout'||s.mode==='recovery';
+      const low=isPaddling(previousMode)||previousMode==='float'||previousMode==='catch'||previousMode==='popup';
+      if(!exiting)unwind=undefined;
+      if(s.mode==='catch')catchMount=previousMount;
+      if(exiting && low) {
+        let distance=previousMount*entryLength, gatherAge=braceTime, gatherMount=previousMount;
+        if(previousMode==='popup')distance=entryLength+braceTime+previousAge;
+        else if(previousMode==='catch'){
+          distance=entryLength+Math.max(0,previousAge-braceTime);
+          gatherAge=Math.min(previousAge,braceTime);gatherMount=catchMount;
+        } else if(previousMount>.92) {distance=entryLength;gatherAge=0;}
+        const speed=s.mode==='recovery'?Math.max(1,(distance+braceTime-gatherAge)/2.04):1;
+        unwind={start:s.time,distance,gatherAge,gatherMount,speed};
+        transitionLength=0;
+      } else if(exiting && !unwind) {
         hips.position.toArray(rootTrack.values);
         bones.forEach((bone,i) => bone.quaternion.toArray(rotationTracks[i].values));
         transitionStart = s.time;
@@ -61,15 +83,14 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
     for (const action of actions.values()) action.weight = 0;
     if (s.mode === 'float' || paddle) {
       const mount = s.paddlePosture;
-      const seated = 1 - smooth(mount,0,.22);
-      const strokes = smooth(mount,.72,1);
+      const seated = 1 - smooth(mount,0,.05);
+      const strokes = smooth(mount,.92,1);
       sample('Lineup'+side,s.time,seated,true);
       sample('PaddleOut'+side,mount*entryLength,1-seated-strokes);
       sample('Paddle',s.time,strokes,true);
     } else if (s.mode === 'catch') {
-      const brace = smooth(s.modeTime,0,.38);
-      sample('Paddle',s.time,1-brace,true);
-      sample('PopUp',0,brace);
+      if(s.modeTime<braceTime)gather(side,s.time,s.modeTime,catchMount);
+      else sample('Catch',s.modeTime-braceTime);
     } else if (s.mode === 'popup') {
       sample('PopUp',s.modeTime);
     } else if (s.mode === 'ride') {
@@ -78,14 +99,24 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
       const beat = s.rideTime + .35 * Math.sin(s.rideTime) * s.pitch;
       sample('Trim',beat,1-weight,true);
       sample(rail < 0 ? 'CarveLeft' : 'CarveRight',beat,weight,true);
-    } else if (s.mode === 'kickout') {
-      if (lowExit) sample('PopUp',0);
-      else sample('KickOut',s.modeTime);
-    } else {
-      const length = lowRecovery ? entryLength : actions.get('Settle'+side)!.getClip().duration;
-      const breathe = smooth(s.modeTime,length-.12,length+.32);
-      if (lowRecovery) sample('PaddleOut'+side,entryLength-s.modeTime,1-breathe);
-      else sample('Settle'+side,s.modeTime,1-breathe);
+    } else if(unwind) {
+      const t=(s.time-unwind.start)*unwind.speed,release=braceTime-unwind.gatherAge;
+      if(t<release)gather(side,s.time,t+unwind.gatherAge,unwind.gatherMount);
+      else {
+        const distance=unwind.distance-(t-release);
+        if(distance>entryLength+braceTime)sample('PopUp',distance-entryLength-braceTime);
+        else if(distance>entryLength)sample('Catch',distance-entryLength);
+        else {
+          const breathe=smooth(-distance,0,.32);
+          sample('PaddleOut'+side,distance,1-breathe);
+          sample('Lineup'+side,s.time,breathe,true);
+        }
+      }
+    } else if (s.mode === 'kickout') sample('KickOut',s.modeTime);
+    else {
+      const length=actions.get('Settle'+side)!.getClip().duration;
+      const breathe=smooth(s.modeTime,length,length+.32);
+      sample('Settle'+side,s.modeTime,1-breathe);
       sample('Lineup'+side,s.time,breathe,true);
     }
     interrupted.weight = 0;

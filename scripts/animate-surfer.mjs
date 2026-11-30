@@ -1,6 +1,7 @@
 // Bake the board-space choreography onto the existing Meshy skin. Run with Node.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Bone, Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
+import { skinSupport } from './skin-support.mjs';
 import { choreography } from './surf-choreography.mjs';
 
 const asset = new URL('../src/art/plover-surfer.glb',import.meta.url);
@@ -24,6 +25,7 @@ const rot = b => b.getWorldQuaternion(new Quaternion());
 const angles = xyz => new Quaternion().setFromEuler(new Euler(...xyz,'YXZ'));
 const bind = new Map([...bones].map(([name,b])=>[name,{local:b.quaternion.clone(),world:rot(b),point:pos(b)}]));
 const hips=bones.get('Hips');
+const support=skinSupport(gltf,sourceBin,nodes);
 
 function turn(b,q) {
   b.quaternion.copy(rot(b.parent).invert().multiply(q)).normalize();
@@ -108,6 +110,39 @@ function solve(limb,target,pole,minJointY) {
     const limit=sampleInterval*(minJointY===undefined?9:7.5);
     bend.copy(previous).applyAxisAngle(axis,MathUtils.clamp(angle,-limit,limit));
   }
+  if(minJointY!==undefined && radius>.01) {
+    // Guide a folding calf around the pelvis. A pole alone can point through the
+    // abdomen while a foot is sweeping past the hip during a pop-up or remount.
+    const origin=pos(hips),spine=pos(bones.get('Spine01')).sub(origin),length=spine.lengthSq();
+    const ankle=pivot.clone().addScaledVector(axis,distance);
+    const base=pivot.clone().addScaledVector(axis,along);
+    const opposite=pos(bones.get(a.name.startsWith('Left')?'RightUpLeg':'LeftUpLeg'));
+    const outward=pivot.clone().sub(opposite).normalize(),mid=pivot.clone().lerp(opposite,.5);
+    const test=new Vector3(),knee=new Vector3(),radial=new Vector3();
+    function cost(candidate) {
+      knee.copy(base).addScaledVector(candidate,radius);
+      let error=3*Math.max(0,minJointY-knee.y)**2;
+      const separation=radial.copy(knee).sub(mid).dot(outward);
+      error+=2.5*Math.max(0,.088-separation)**2;
+      for(const u of [0,.22,.45,.68]){
+        radial.copy(test.copy(knee).lerp(ankle,u)).sub(origin);
+        const h=MathUtils.clamp(radial.dot(spine)/length,0,1);
+        radial.addScaledVector(spine,-h);
+        error+=Math.max(0,.186-radial.length())**2;
+      }
+      return error;
+    }
+    let best=cost(bend);
+    if(best>.00001){
+      const preferred=bend.clone(),candidate=new Vector3();
+      for(let j=1;j<=28;j++)for(const sign of [-1,1]){
+        const angle=j*Math.PI/28;
+        candidate.copy(preferred).applyAxisAngle(axis,angle*sign);
+        const score=cost(candidate)+.00015*angle*angle;
+        if(score<best){best=score;bend.copy(candidate);}
+      }
+    }
+  }
   limb.previousBend=bend.clone();limb.lastAxis=axis;
   const thigh=axis.clone().multiplyScalar(along).addScaledVector(bend,radius);
   const shin=axis.clone().multiplyScalar(distance).sub(thigh);
@@ -121,7 +156,8 @@ function offset(bone,delta) {
   // Delta is expressed in the character's neutral anatomical coordinates.
   b.quaternion.copy(local).multiply(rest.clone().invert()).multiply(angles(delta)).multiply(rest);
 }
-function apply(p) {
+function apply(p, fitting=false) {
+  support.setSeatWeights(p.seat);
   for(const [name,b] of bones) b.quaternion.copy(bind.get(name).local);
   hips.position.fromArray(p.hips);
   turn(hips,angles(p.pelvis).multiply(bind.get('Hips').world));
@@ -131,12 +167,53 @@ function apply(p) {
     const rotation=angles(p[side+'Sole']);
     const upInFootSpace=new Vector3(0,1,0).applyQuaternion(rotation.clone().invert());
     const target=[...p[side+'Foot']];
-    for(const point of sole) target[1]=Math.max(target[1],.002-point.dot(upInFootSpace));
-    solve(leg,target,p[side+'Knee'],.069);
-    turn(leg.c,rotation.multiply(bind.get(side+'Foot').world));
+    const inboard=1-MathUtils.smootherstep(Math.abs(target[0]),.383,.45);
+    let floor=target[1];
+    const railRoom=.026*MathUtils.smootherstep(Math.abs(target[0]),.22,.32);
+    for(const point of sole) floor=Math.max(floor,.002+railRoom-point.dot(upInFootSpace));
+    target[1]=MathUtils.lerp(target[1],floor,inboard);
+    solve(leg,target,p[side+'Knee'],.049);
+    // Keep the instep from folding backwards into the moving calf.
+    const toe=bind.get(side+'ToeBase').point.clone().sub(bind.get(side+'Foot').point).normalize().applyQuaternion(rotation);
+    const calf=pos(leg.b).sub(pos(leg.c)).normalize(),angle=toe.angleTo(calf);
+    if(angle<1.27){
+      const axis=calf.clone().cross(toe).normalize();
+      rotation.premultiply(new Quaternion().setFromAxisAngle(axis,1.27-angle));
+    }
+    turn(leg.c,rotation.clone().multiply(bind.get(side+'Foot').world));
+    // Set the heel on the real cambered deck independently of the seat.
+    const seated=(p.seat?.[0]??0)+(p.seat?.[1]??0);
+    if(seated*inboard>.001){
+      support.update();
+      const gap=support.clearance(side+'Foot');
+      if(Number.isFinite(gap))target[1]-=inboard*seated*(gap-.0015);
+      const interval=sampleInterval;sampleInterval=0;
+      solve(leg,target,p[side+'Knee'],.049);sampleInterval=interval;
+      turn(leg.c,rotation.multiply(bind.get(side+'Foot').world));
+    }
     solve(arm,p[side+'Hand'],p[side+'Elbow']);
-    aim(arm.c,bones.get(side+'Hand_End'),v(p[side+'Fingers']));
+    const fingertip=bones.get(side+'Hand_End'),direction=v(p[side+'Fingers']);
+    aim(arm.c,fingertip,direction);
+    const palm=p.seat?.[side==='Left'?0:1]??0;
+    if(palm>.001) {
+      // The rear palm bears weight with the pelvis. Correct the wrist, so a long
+      // finger touching the deck can never lift the entire seat off the board.
+      const dt=sampleInterval;sampleInterval=0;
+      for(let i=0;i<3;i++){
+        support.update();
+        const gap=support.clearance(side+'Hand');
+        if(!Number.isFinite(gap) || Math.abs(gap-.002)<.0005)break;
+        const wrist=pos(arm.c);wrist.y-=palm*(gap-.002);
+        solve(arm,wrist.toArray(),p[side+'Elbow']);
+        arm.c.quaternion.copy(bind.get(side+'Hand').local);aim(arm.c,fingertip,direction);
+      }
+      sampleInterval=dt;
+    }
   }
+  support.update();
+  // Seat each authored frame on its lowest inboard patch. A submerged paddle
+  // blade clears the rail horizontally and therefore cannot lift the rider.
+  if(!fitting)hips.position.y+=.0006-support.clearance();
 }
 
 const original=gltf.asset.extras?.aftertideBindData;
@@ -155,8 +232,17 @@ function accessor(values,width,min,max) {
   return gltf.accessors.push({bufferView:view,componentType:5126,count:data.length/width,
     type:{1:'SCALAR',3:'VEC3',4:'VEC4'}[width],...(min?{min,max}:{})})-1;
 }
+// Flatten the loaded underside of the shorts over a contact patch for each seat.
+const primitive=gltf.meshes[0].primitives[0];
+primitive.targets=['Right','Left'].map((side,i)=>{
+  apply(choreography.find(c=>c.name==='Lineup'+side).pose(0),true);
+  const delta=support.seatShape(i),min=[0,0,0],max=[0,0,0];
+  for(let j=0;j<delta.length;j++){min[j%3]=Math.min(min[j%3],delta[j]);max[j%3]=Math.max(max[j%3],delta[j]);}
+  return {POSITION:accessor(delta,3,min,max)};
+});
+gltf.meshes[0].weights=[0,0];gltf.meshes[0].extras={...gltf.meshes[0].extras,targetNames:['SeatedRight','SeatedLeft']};
 for(const {name,seconds,pose} of choreography) {
-  const frames=Math.ceil(seconds*30), times=[], tracks=new Map();
+  const frames=Math.ceil(seconds*(/PaddleOut|Settle/.test(name)?120:seconds<2?60:30)), times=[], tracks=new Map();
   const record=(node,path,value)=>{
     const key=node.name+'.'+path;
     if(!tracks.has(key))tracks.set(key,{node:nodes.indexOf(node),path,width:value.length,values:[]});
@@ -167,17 +253,38 @@ for(const {name,seconds,pose} of choreography) {
   };
   for(let i=0;i<=frames;i++){
     sampleInterval=i===0?0:seconds/frames;
-    times.push(i*seconds/frames);apply(pose(i/frames));
+    const p=pose(i/frames);
+    times.push(i*seconds/frames);apply(p);
+    record(nodes.find(n=>n.name==='Mesh0'),'weights',p.seat??[0,0]);
     record(hips,'translation',hips.position.toArray());
     for(const b of bones.values()){
       if(!b.children.length || b.name.endsWith('Shoulder') || b.name.endsWith('ToeBase'))continue;
       record(b,'rotation',b.quaternion.toArray());
     }
   }
+  // Curved rails can pass through a rotating foot between two otherwise clear
+  // keys. Check subframes with the same quaternion interpolation used by glTF.
+  if(seconds<2){
+    const lift=new Float32Array(frames+1),next=new Quaternion();
+    const root=tracks.get(hips.name+'.translation').values;
+    for(let frame=0;frame<frames;frame++)for(const u of [.25,.5,.75]){
+      for(const {node,path,width,values} of tracks.values()){
+        const i=frame*width,j=i+width;
+        if(path==='rotation')nodes[node].quaternion.fromArray(values,i).slerp(next.fromArray(values,j),u);
+        else if(path==='translation')hips.position.set(...[0,1,2].map(k=>MathUtils.lerp(values[i+k],values[j+k],u)));
+        else support.setSeatWeights([0,1].map(k=>MathUtils.lerp(values[i+k],values[j+k],u)));
+      }
+      support.update();
+      const correction=.0005-support.clearance();
+      lift[frame]=Math.max(lift[frame],correction);
+      lift[frame+1]=Math.max(lift[frame+1],correction);
+    }
+    for(let i=0;i<lift.length;i++)root[i*3+1]+=lift[i];
+  }
   const input=accessor(times,1,[0],[Math.fround(seconds)]);
   const animation={name,samplers:[],channels:[]};
   for(const {node,path,width,values} of tracks.values()){
-    const output=accessor(values,width);
+    const output=accessor(values,path==='weights'?1:width);
     const sampler=animation.samplers.push({input,output,interpolation:'LINEAR'})-1;
     animation.channels.push({sampler,target:{node,path}});
   }

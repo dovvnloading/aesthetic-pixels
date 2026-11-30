@@ -1,26 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { contactRig as rig } from '../scripts/rider-contact.mjs';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createSurferAnimator } from '../src/render/surfer-animation.ts';
-import { SurfSimulation } from '../src/sim/surf.ts';
-
-// Exercise the production loader, animation tracks and skin weights without a GPU.
-async function rig() {
-  const data=readFileSync(new URL('../src/art/plover-surfer.glb',import.meta.url));
-  const end=20+data.readUInt32LE(12);
-  const model=JSON.parse(data.toString('utf8',20,end));
-  model.materials=[{}];
-  const json=Buffer.from(JSON.stringify(model));
-  const padding=Buffer.alloc((4-json.length%4)%4,32);
-  const glb=Buffer.concat([data.subarray(0,20),json,padding,data.subarray(end)]);
-  glb.writeUInt32LE(glb.length,8);
-  glb.writeUInt32LE(json.length+padding.length,12);
-  const {scene,animations}=await new GLTFLoader().parseAsync(Uint8Array.from(glb).buffer,'');
-  const mesh=scene.getObjectByName('Mesh0') as THREE.SkinnedMesh;
-  return {scene,mesh,animations};
-}
+import { SurfSimulation, PADDLE_CYCLE_SECONDS, PADDLE_OUT_SECONDS } from '../src/sim/surf.ts';
 
 test('the exported paddle, balance and seated cycles close seamlessly', async()=>{
   const {animations}=await rig();
@@ -41,37 +23,75 @@ test('the exported paddle, balance and seated cycles close seamlessly', async()=
   }
 });
 
-test('the soles clear the deck through the tuck, landing and return to sitting', async()=>{
-  const {scene,mesh,animations}=await rig();
+test('the full skinned rider clears the board and retains support between animation keys',async()=>{
+  const {scene,animations,measure}=await rig();
   const mixer=new THREE.AnimationMixer(scene);
-  const joints=mesh.geometry.getAttribute('skinIndex'),weights=mesh.geometry.getAttribute('skinWeight');
-  const feet=mesh.skeleton.bones.map(b=>/^(Left|Right)(Foot|Toe)/.test(b.name));
-  const soleVertices=[];
-  for(let i=0;i<joints.count;i++) {
-    let influence=0;
-    for(let j=0;j<4;j++) if(feet[joints.getComponent(i,j)]) influence+=weights.getComponent(i,j);
-    if(influence>.85) soleVertices.push(i);
-  }
-  assert.ok(soleVertices.length>100);
-  const vertex=new THREE.Vector3();
-  for(const clip of animations.filter(c=>/PopUp|PaddleOut|Settle/.test(c.name))) {
+  for(const clip of animations){
     const action=mixer.clipAction(clip).play();
     action.paused=true;
-    let lowest=Infinity;
-    for(let frame=0;frame<=100;frame++) {
-      action.time=clip.duration*frame/100;
-      mixer.update(0);
-      scene.updateMatrixWorld(true);
-      for(const i of soleVertices) lowest=Math.min(lowest,mesh.getVertexPosition(i,vertex).y);
+    // 37 Hz samples between both 30 and 60 Hz authoring keys.
+    const frames=Math.ceil(clip.duration*37);
+    for(let i=0;i<=frames;i++){
+      action.time=clip.duration*i/frames;mixer.update(0);
+      const nearest=Math.min(...Object.values(measure()).map(v=>v.gap));
+      assert.ok(nearest>-.002 && nearest<.013,clip.name+' at '+action.time+' deck gap '+nearest);
     }
-    assert.ok(lowest>-.008,clip.name+' lowest sole vertex '+lowest+' m');
     action.stop();
   }
 });
 
+test('both seated poses keep a broad patch of the rear shorts on the rendered deck through breathing',async()=>{
+  const {animator,rider,mesh,height}=await rig(),state=new SurfSimulation().state;
+  // Points on the teal fabric, spread across both buttocks and front-to-back.
+  // A foot, thigh or dangling finger cannot satisfy this contact assertion.
+  const samples={
+    Right:[659,3353,3417,9804,13603,10020,6674,13599,10026,9808,6659,13598,9802,6668],
+    Left:[659,3353,3424,9802,6674,6652,13603,6657,6659,6651,6668,3417,10026,6653],
+  };
+  for(const direction of [1,-1] as const){
+    state.breakDirection=direction;
+    for(let i=0;i<=180;i++){
+      state.time=i*7/180;animator.update(state);rider.updateMatrixWorld(true);
+      const patch=samples[direction===1?'Right':'Left'].map(index=>{
+        const v=mesh.getVertexPosition(index,new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
+        const gap=v.y-height(v.x,v.z);
+        assert.ok(gap>=-.0008 && gap<.0025,'shorts '+index+' clearance '+gap);
+        return v;
+      });
+      const size=new THREE.Box3().setFromPoints(patch).getSize(new THREE.Vector3());
+      assert.ok(size.x>.24 && size.z>.05);
+    }
+  }
+});
+
+test('entering and interrupting a stroke recovers over the rail before the palms plant',async()=>{
+  const {animator,measure}=await rig(),s=new SurfSimulation().state;
+  function sample(mode:typeof s.mode,t:number,time:number,mount:number){
+    Object.assign(s,{mode,modeTime:t,time,paddlePosture:mount});animator.update(s);
+    const nearest=Math.min(...Object.values(measure()).map(v=>v.gap));
+    assert.ok(nearest>-.0025 && nearest<.017,mode+' at '+t+' gap '+nearest);
+  }
+  for(const direction of [1,-1] as const) for(let beat=0;beat<4;beat++){
+    s.breakDirection=direction;
+    let time=beat*PADDLE_CYCLE_SECONDS/4;
+    const mountFrames=beat===0?18:38;
+    for(let i=0;i<=mountFrames;i++)sample('paddle',i/24,time+i/24,Math.min(1,i/24/PADDLE_OUT_SECONDS));
+    time+=mountFrames/24;
+    const catchFrames=beat===1?3:12;
+    for(let i=0;i<=catchFrames;i++)sample('catch',i/30,time+i/30,1);
+    time+=catchFrames/30;
+    if(beat!==1){
+      const popFrames=beat===3?14:5;
+      for(let i=0;i<=popFrames;i++)sample('popup',i/30,time+i/30,0);
+      time+=popFrames/30;
+    }
+    for(let i=0;i<=39;i++)sample('kickout',i/30,time+i/30,0);
+    for(let i=0;i<=60;i++)sample('recovery',i/30,time+1.3+i/30,0);
+  }
+});
+
 test('banking shifts the hips with planted feet and interrupted moves freeze in photo mode', async()=>{
-  const {scene,mesh,animations}=await rig();
-  const animator=createSurferAnimator(scene,animations,mesh.skeleton);
+  const {mesh,animator}=await rig();
   const state=new SurfSimulation().state;
   state.mode='ride';
   const point=(name:string)=>mesh.skeleton.getBoneByName(name)!.getWorldPosition(new THREE.Vector3());
