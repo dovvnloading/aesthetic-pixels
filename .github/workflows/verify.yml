@@ -17,6 +17,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium
+      - name: Check distant breakers with the camera locked
+        run: node scripts/review-whitecaps.mjs
       - name: Play the endless course through the production controls
         run: npm run review:playability
         env:

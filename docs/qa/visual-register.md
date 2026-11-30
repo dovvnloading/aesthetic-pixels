@@ -2,6 +2,8 @@
 
 ## Endless surfing
 
+The offshore whitecaps use brush shapes from the original GPT-painted reef. Individual breakers arrive, peel and dissolve on the game clock. The fixed-camera check samples the former painted crests and adjacent open water in all three lighting modes. It also checks the headland for movement and redraws the same frozen frame. Run `node scripts/review-whitecaps.mjs` after installing Playwright Chromium. [Watch the distant breakers at normal speed](plover-point/distant-breakers.mp4)
+
 The release starts with the rider standing on the board. The first pair of flags is 24 m ahead. Left and right steer in screen space on either break. Distance, gate count and the chain of consecutive gates are visible during play.
 
 | Check | Result |

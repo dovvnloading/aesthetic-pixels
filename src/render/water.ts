@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { NEAR_WATER_STEP, WAVE_GLSL } from '../sim/waves.ts';
 import type { Paintings } from './paint.ts';
+import {coastlineTexture,distantSurfGLSL} from './distant-surf.ts';
 
 export const coastMaskGLSL = /* glsl */ `
 float coastEdge(float u) {
@@ -35,6 +36,7 @@ function waterAxis(extent:number){
 
 export function createWater(art: Paintings) {
   const uniforms = {
+    shoreline:{value:coastlineTexture(art.day.image)},surfReference:{value:art.day},
     endless:{value:0},courseOffset:{value:0},
     buoyPairs:{value:[new THREE.Vector4(),new THREE.Vector4()]},
     nextGate:{value:new THREE.Vector3()},
@@ -51,12 +53,13 @@ export function createWater(art: Paintings) {
     vertexShader: `varying vec2 screen;
       void main(){screen=vec2(uv.x, 1.-uv.y);gl_Position=vec4(position.xy, .999, 1.);}`,
     fragmentShader: `${frameGLSL}
+      ${distantSurfGLSL}
       varying vec2 screen;uniform float time,night;
       void main(){
         vec2 uv=artwork(screen);
         float sky=1.-smoothstep(.23,.42,uv.y);
         uv.x+=.0008*sin(time*.076+uv.y*9.)*sky*(1.-smoothstep(.55,.7,uv.x));
-        vec3 col=paint(uv);
+        vec3 col=coastalWater(uv,time);
         vec2 beacon=uv-vec2(.793,.154);
         float glow=exp(-dot(beacon,beacon)*2900.)*(.5+.5*cos(time*.85));
         col+=vec3(.17,.099,.028)*glow*night;
@@ -93,13 +96,14 @@ export function createWater(art: Paintings) {
     fragmentShader: `
       ${frameGLSL}
       ${coastMaskGLSL}
-      uniform sampler2D foamMap, surfaceMap;
+      ${distantSurfGLSL}
+      uniform sampler2D foamMap,surfaceMap;
       uniform vec2 viewport;
       uniform float time, direction, study,courseOffset,endless;
       uniform vec4 buoyPairs[2];
       uniform vec3 nextGate;
       uniform vec4 hull;
-      uniform vec3 foamColor, glassColor;
+      uniform vec3 glassColor;
       uniform vec2 rider, heading;
       varying vec4 wave;
       varying vec3 world, baseProjection;
@@ -127,7 +131,7 @@ export function createWater(art: Paintings) {
         float raised=1.-smoothstep(coast+.018,coast+.080,uv.y);
         uv.y=mix(uv.y,clamp(flatUV.y,coast+.058,.975),raised);
         uv.y=min(uv.y,.987);
-        vec3 color=paint(uv);
+        vec3 color=coastalWater(uv,time);
         vec2 flow=p*vec2(.052,.088)+vec2(time*.016,-time*.062);
         flow+=vec2(broad.g,broad.b)*.14;
         vec3 brush=texture2D(surfaceMap,flow).rgb;
