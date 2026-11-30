@@ -28,7 +28,7 @@ export function hipSurface(vertices,triangles) {
   const supportSections=thighSections(points,faces,true),clearFold=hipClearance(points,faces);
   const affected=points.filter(({rest:p})=>p.y>.23 && p.y<1.006 && Math.abs(p.x)<.237);
   const edge=new Vector3(),other=new Vector3(),candidate=new Vector3(),cross=new Vector3();
-  return function fit(skinMatrix,contact) {
+  return function fit(skinMatrix,contact,gluteFrames,seated) {
     for(const point of points){
       const matrix=skinMatrix(point.vertex);
       point.skin=matrix.clone();
@@ -99,6 +99,33 @@ export function hipSurface(vertices,triangles) {
       const patella=.0035*Math.exp(-(((y-.497)/.037)**2))*MathUtils.smootherstep(z,.010,.058);
       const shin=.0028*Math.exp(-(((y-.401)/.058)**2))*MathUtils.smootherstep(z,-.005,.038);
       p.current.add(edge.set(0,0,patella-shin).applyQuaternion(p.rotation));
+    }
+    // The thigh fairing above crosses the gluteal fold in a deep crouch.
+    // Restore the rear envelope in each moving glute's own frame. Sliding
+    // along the fold stays free, and the contact solve can still load the seat.
+    const inverses=gluteFrames.map(m=>m.clone().invert()),rear=[];
+    for(const p of affected){
+      const {x,y,z}=p.rest,u=Math.abs(x),side=x>0?1:0;
+      const h=y-.018*MathUtils.smootherstep(u,.05,.15);
+      const patch=MathUtils.smootherstep(h,.765,.822)*(1-MathUtils.smootherstep(y,.949,.992))
+        *MathUtils.smootherstep(u,.008,.045)*(1-MathUtils.smootherstep(u,.144,.192))
+        *(1-MathUtils.smootherstep(z,-.035,.007));
+      if(patch<1e-6)continue;
+      const local=candidate.copy(p.current).applyMatrix4(inverses[side]);
+      const bearing=seated?.62+.38*MathUtils.smootherstep(h,.810,.87):1;
+      local.z+=(z-local.z)*.78*patch*bearing;
+      p.current.copy(local.applyMatrix4(gluteFrames[side]));
+      rear.push({p,patch});
+    }
+    // Even the curvature around the lower attachment in both directions.
+    // All UV copies share these positions and use the same area normals.
+    for(let pass=0;pass<24;pass++){
+      for(const {p} of rear){
+        p.offset.set(0,0,0);
+        for(const [n,w] of p.stencil)p.offset.addScaledVector(n.current,w);
+        p.offset.divideScalar(p.sum);
+      }
+      for(const {p,patch} of rear)p.current.lerp(p.offset,patch*(pass%2?-.16:.55));
     }
     clearFold();
     for(const p of points)contact(p.rest,p.current);

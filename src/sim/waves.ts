@@ -74,6 +74,14 @@ export function waterHeight(x:number,z:number,time:number,direction:1|-1){
   return field(x,z,time,direction).height;
 }
 
+/** Upper surface of the reef and its peeling lip along a camera sightline. */
+export function crestSurface(x:number,z:number,time:number,direction:1|-1){
+  const wave=field(x,z,time,direction);
+  // The whitewater sheet extends from the crest to at most 3.4 m shoreward.
+  const lip=smoothstep(-1.05,-.25,wave.face)*(1-smoothstep(1.8,3.5,wave.face));
+  return wave.height+lip*wave.breaking*wave.energy*.46;
+}
+
 // Water particles surge shoreward under the crest and draw back in the trough.
 // The signed change in slope gives a bounded orbital excursion over a swell.
 export function orbitalCurrent(x:number,z:number,time:number,direction:1|-1){

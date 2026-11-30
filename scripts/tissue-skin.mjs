@@ -115,3 +115,40 @@ export function preserveProfiles(model,bin){
   }
   extras.profileRig=true;
 }
+
+// The lower glute spans the pelvis and the upper femur. Give its posterior
+// surface its own attachment. A straight blend from the thigh to the upper
+// glute pulls this strip forward when the knee comes up.
+export function bindGluteFolds(model,bin,nodes){
+  if(model.asset.extras.gluteFoldRig)return bin;
+  const skin=model.skins[0],attrs=model.meshes[0].primitives[0].attributes;
+  const {joint,finish}=extendSkin(model,nodes);
+  for(const [side,sign] of [['Left',1],['Right',-1]]){
+    joint(side+'GluteFold',side+'Glute',new Vector3(sign*.083,.856,-.039));
+  }
+  const names=skin.joints.map(id=>nodes[id].name);
+  function read(name,T,width){
+    const a=model.accessors[attrs[name]],v=model.bufferViews[a.bufferView];
+    return new T(bin.buffer,bin.byteOffset+(v.byteOffset??0)+(a.byteOffset??0),a.count*width);
+  }
+  const positions=read('POSITION',Float32Array,3),joints=read('JOINTS_0',Uint8Array,4),weights=read('WEIGHTS_0',Float32Array,4);
+  const smooth=MathUtils.smootherstep;
+  for(let i=0;i<positions.length/3;i++){
+    const x=positions[3*i],y=positions[3*i+1],z=positions[3*i+2],u=Math.abs(x);
+    // The fold is lower at the midline and ascends towards the outer hip.
+    const h=y-.024*smooth(u,.05,.15);
+    const patch=smooth(h,.765,.819)*(1-smooth(h,.840,.892))*smooth(u,.007,.044)
+      *(1-smooth(u,.144,.194))*(1-smooth(z,-.048,.002));
+    if(patch<1e-6)continue;
+    const id=names.indexOf((x>0?'Left':'Right')+'GluteFold');
+    const influences=[[id,.94*patch]];
+    for(let j=0;j<4;j++)influences.push([joints[4*i+j],weights[4*i+j]*(1-.94*patch)]);
+    influences.sort((a,b)=>b[1]-a[1]);
+    const kept=influences.slice(0,4),sum=kept.reduce((n,entry)=>n+entry[1],0);
+    for(const [j,[index,weight]] of kept.entries()){
+      joints[i*4+j]=index;weights[i*4+j]=weight/sum;
+    }
+  }
+  model.asset.extras.gluteFoldRig=true;
+  return finish(bin);
+}

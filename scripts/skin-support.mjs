@@ -19,6 +19,7 @@ export function skinSupport(gltf,bytes,nodes) {
   const weights=read(primitive.attributes.WEIGHTS_0,4),ibm=read(skin.inverseBindMatrices,16);
   const inverse=skin.joints.map((_,i)=>new Matrix4().fromArray(Array.from({length:16},(_,j)=>ibm(i,j))));
   const palette=inverse.map(()=>new Matrix4());
+  const gluteFrames=['RightGlute','LeftGlute'].map(name=>palette[skin.joints.findIndex(id=>nodes[id].name===name)]);
   const groups=new Map(), all=[];
   let shapeWeights=[];
   for(let i=0;i<gltf.accessors[primitive.attributes.POSITION].count;i++) {
@@ -85,7 +86,7 @@ export function skinSupport(gltf,bytes,nodes) {
       const pad=MathUtils.smootherstep(rest.y,.754,.792)*(1-MathUtils.smootherstep(rest.y,.858,.899))
         *(1-MathUtils.smootherstep(rest.z,-.006,.044))*(1-MathUtils.smootherstep(Math.abs(rest.x),.14,.184));
       p.y=Math.max(deck,p.y-.049*pad);
-    });
+    },gluteFrames,Boolean(seated));
     all.forEach((v,i)=>{
       const delta=shape.position.subarray(i*3,i*3+3);
       if(upperThighs){

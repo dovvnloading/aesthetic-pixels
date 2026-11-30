@@ -1,0 +1,112 @@
+{
+  "previousCommit": "52123f6",
+  "framesPerBuild": 5759,
+  "clipHz": 120,
+  "gameplayHz": 60,
+  "measure": "Area-weighted posterior projection of the same material region from the femoral-head plane, expressed relative to each build’s own bind mesh in the moving pelvis frame.",
+  "loadedRightCarveTimeSeconds": 2.4,
+  "previous": {
+    "bindDepthMetres": {
+      "LeftLower": 0.08699,
+      "LeftOuter": 0.07428,
+      "LeftUpper": 0.09448,
+      "RightLower": 0.08775,
+      "RightOuter": 0.07826,
+      "RightUpper": 0.09398
+    },
+    "loadedRightCarve": {
+      "LeftLower": 0.56316,
+      "LeftOuter": 0.63162,
+      "LeftUpper": 1.03102,
+      "RightLower": 0.6683,
+      "RightOuter": 0.77118,
+      "RightUpper": 1.01941
+    },
+    "loadedRightCarveDepthMetres": {
+      "LeftLower": 0.04899,
+      "LeftOuter": 0.04692,
+      "LeftUpper": 0.09741,
+      "RightLower": 0.05864,
+      "RightOuter": 0.06035,
+      "RightUpper": 0.0958
+    },
+    "observedRanges": {
+      "LeftLower": {
+        "min": 0.46275,
+        "max": 1.03681
+      },
+      "LeftOuter": {
+        "min": 0.50058,
+        "max": 1.05103
+      },
+      "LeftUpper": {
+        "min": 0.9669,
+        "max": 1.05985
+      },
+      "RightLower": {
+        "min": 0.46169,
+        "max": 1.04317
+      },
+      "RightOuter": {
+        "min": 0.53799,
+        "max": 1.0465
+      },
+      "RightUpper": {
+        "min": 0.96664,
+        "max": 1.06408
+      }
+    }
+  },
+  "revised": {
+    "bindDepthMetres": {
+      "LeftLower": 0.12869,
+      "LeftOuter": 0.12616,
+      "LeftUpper": 0.15851,
+      "RightLower": 0.13051,
+      "RightOuter": 0.12868,
+      "RightUpper": 0.15983
+    },
+    "loadedRightCarve": {
+      "LeftLower": 0.95502,
+      "LeftOuter": 0.95727,
+      "LeftUpper": 1.01432,
+      "RightLower": 0.96781,
+      "RightOuter": 0.97277,
+      "RightUpper": 1.00781
+    },
+    "loadedRightCarveDepthMetres": {
+      "LeftLower": 0.1229,
+      "LeftOuter": 0.12077,
+      "LeftUpper": 0.16078,
+      "RightLower": 0.12631,
+      "RightOuter": 0.12518,
+      "RightUpper": 0.16108
+    },
+    "observedRanges": {
+      "LeftLower": {
+        "min": 0.85227,
+        "max": 1.0347
+      },
+      "LeftOuter": {
+        "min": 0.89289,
+        "max": 1.03627
+      },
+      "LeftUpper": {
+        "min": 0.98046,
+        "max": 1.03757
+      },
+      "RightLower": {
+        "min": 0.86588,
+        "max": 1.03453
+      },
+      "RightOuter": {
+        "min": 0.89518,
+        "max": 1.0355
+      },
+      "RightUpper": {
+        "min": 0.98059,
+        "max": 1.03958
+      }
+    }
+  }
+}

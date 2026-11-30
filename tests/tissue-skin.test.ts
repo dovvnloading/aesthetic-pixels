@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AnimationMixer, Quaternion, Vector3 } from 'three';
 import { contactRig } from '../scripts/rider-contact.mjs';
+import {auditGlutes} from '../scripts/glute-profile.mjs';
 
 test('the exported ribcage, chest and glutes carry graded weights on the intended tissue',async()=>{
   const {mesh}=await contactRig(),g=mesh.geometry;
   const names=mesh.skeleton.bones.map(b=>b.name);
-  const regions=['LeftPectoral','RightPectoral','LeftGlute','RightGlute','Ribcage'];
+  const regions=['LeftPectoral','RightPectoral','LeftGlute','RightGlute','LeftGluteFold','RightGluteFold','Ribcage'];
   const strong=new Map(regions.map(n=>[n,0])),feather=new Map(strong);
   for(let i=0;i<g.attributes.position.count;i++){
     const p=new Vector3().fromBufferAttribute(g.attributes.position,i);
@@ -22,13 +23,30 @@ test('the exported ribcage, chest and glutes carry graded weights on the intende
         assert.ok(p.y>1.04 && p.y<1.35 && Math.abs(p.x)<.21);
       }else{
         assert.ok(name.startsWith('Left')?p.x>0:p.x<0);
-        if(name.endsWith('Glute'))assert.ok(p.y>.775 && p.y<1 && p.z<.013);
+        if(name.endsWith('GluteFold'))assert.ok(p.y>.75 && p.y<.93 && p.z<.011);
+        else if(name.endsWith('Glute'))assert.ok(p.y>.775 && p.y<1 && p.z<.013);
         else assert.ok(p.y>1.117 && p.y<1.33 && p.z>.011);
       }
     }
     assert.ok(Math.abs(total-1)<1e-5);
   }
   for(const name of regions)assert.ok(strong.get(name)!>20 && feather.get(name)!>15,name+' skin gradient');
+});
+
+test('both lower glutes and outer hips hold the sculpt through rail loads and seat pressure',async()=>{
+  const {bindDepthMetres,loadedRightCarve,poses}=await auditGlutes(undefined,60);
+  type Range={min:number,max:number,minTime:number,maxTime:number};
+  assert.equal(Object.keys(poses).length,15);
+  for(const side of ['Left','Right'])assert.ok(bindDepthMetres[side+'Upper']>.15,side+' upper glute bind depth');
+  for(const [name,ratio] of Object.entries(loadedRightCarve as Record<string,number>))
+    assert.ok(ratio>=.89 && ratio<1.12,name+' marked carve depth '+ratio);
+  for(const [clip,{regions}] of Object.entries(poses as Record<string,{regions:Record<string,Range>}>)){
+    const seated=/Lineup|Settle|PaddleOut|Replay/.test(clip);
+    for(const [part,r] of Object.entries(regions)){
+      const minimum=part.endsWith('Upper')?.92:seated?.77:.88;
+      assert.ok(r.min>=minimum && r.max<1.15,clip+' '+part+' depth '+JSON.stringify(r));
+    }
+  }
 });
 
 test('chest and glute surfaces deform independently of the rigid skeleton during breathing and strokes',async()=>{
@@ -65,7 +83,7 @@ test('chest and glute surfaces deform independently of the rigid skeleton during
     }
     for(const [j,s] of samples.entries()){
       const excursion=Math.max(...motion[j].flatMap(a=>motion[j].map(b=>a.distanceTo(b))));
-      const minimum=clipName==='PopUp'?.014:s.name.endsWith('Glute')?.0035:.008;
+      const minimum=clipName==='PopUp'?.014:s.name.includes('Glute')?.0035:.008;
       assert.ok(peak[j]<.05 && excursion>minimum,clipName+' '+s.name+' secondary excursion '+excursion);
     }
     action.stop();

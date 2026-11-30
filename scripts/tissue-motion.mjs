@@ -7,7 +7,7 @@ const dynamic=tissueNames.filter(name=>name!=='Ribcage');
 const world=b=>b.getWorldPosition(new Vector3());
 
 export function tissueMotion(bones) {
-  const controls=tissueNames.map(name=>bones.get(name));
+  const controls=[...tissueNames,'LeftGluteFold','RightGluteFold'].map(name=>bones.get(name));
   const rest=new Map(controls.map(b=>[b.name,{position:b.position.clone(),rotation:b.quaternion.clone()}]));
 
   function reset(){
@@ -97,6 +97,14 @@ export function tissueMotion(bones) {
       const height=1-.080*loaded+.015*stabilize-.035*kick;
       const width=1+.062*loaded+.027*stabilize+.028*kick;
       glute.scale.set(width,height,(1+.035*stabilize)/(height*width));
+      // The inferior fibres wrap around the femur under hip flexion. Carry
+      // the fold through a fraction of that swing, keeping the sacral origin
+      // still. Once seated, the contact shape carries pressure into the deck.
+      const fold=bones.get(side+'GluteFold'),attachment=rest.get(fold.name);
+      const swing=new Quaternion().setFromUnitVectors(new Vector3(0,-1,0),thigh);
+      const carry=.18+.11*pressure,load=flex*(1-pressure);
+      fold.quaternion.copy(attachment.rotation).multiply(new Quaternion().slerp(swing,carry));
+      move(fold,sign*.004*load,-.003*load,-.007*load);
     }
   }
   return {controls,reset,inertia,apply};

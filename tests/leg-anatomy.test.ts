@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {AnimationMixer} from 'three';
 import {auditLegs} from '../scripts/leg-anatomy.mjs';
+import {legClearance} from '../scripts/leg-clearance.mjs';
 import {contactRig} from '../scripts/rider-contact.mjs';
 
 test('the exported lower body carries normalized weights on its own side of the inseam',async()=>{
@@ -23,6 +25,17 @@ test('the exported lower body carries normalized weights on its own side of the 
   for(const side of ['Left','Right'])for(const part of ['HipFlex','ThighSwing','FemurMid','FemurBend',
     'DistalHamstring','KneeFlex','ProximalCalf','CalfBend']){
     assert.ok((painted.get(side+part)??0)>12,side+part+' lacks a weighted band');
+  }
+});
+
+test('the leading thigh clears the waistband between tuck and foot plant',async()=>{
+  const {mesh,rider,scene,animations}=await contactRig();
+  const mixer=new AnimationMixer(scene),clearance=legClearance(mesh);
+  const action=mixer.clipAction(animations.find(c=>c.name==='PopUp')!).play();
+  action.paused=true;
+  for(let tick=82;tick<=119;tick++){
+    action.time=tick/240;mixer.update(0);rider.updateMatrixWorld(true);
+    assert.deepEqual(clearance(),{},'pop-up contact at '+action.time+' s');
   }
 });
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { waterHeight } from '../sim/waves.ts';
+import { SurfCamera, type CameraOptions } from './surf-camera.ts';
 import type { SurfState } from '../sim/surf.ts';
 import { createWhitewater } from './whitewater.ts';
 import { createWater } from './water.ts';
@@ -9,21 +9,19 @@ import { createSpray } from './spray.ts';
 import { createGulls } from './wildlife.ts';
 import type { LightMode, StudyMode, Paintings } from './paint.ts';
 
-interface RenderOptions { intro?: boolean; reducedMotion?: boolean }
 const look = {
   day:  { foam:[.96,.97,.87], glass:[.14,.66,.63], tint:[1,1,1] },
   dusk: { foam:[1,.79,.69], glass:[.35,.40,.53], tint:[.96,.78,.76] },
   moon: { foam:[.66,.83,.95], glass:[.10,.35,.48], tint:[.59,.67,.85] },
 };
-const ART_ASPECT=1672/941;
-const tangent=Math.tan(THREE.MathUtils.degToRad(37)/2);
 const smooth=(rate:number,dt:number)=>1-Math.exp(-rate*dt);
 
 /** Perspective surf over a shared displaced reef, with a parallax coastal matte. */
 export class CoastalRenderer {
   private renderer: THREE.WebGLRenderer;
   private scene=new THREE.Scene();
-  private camera=new THREE.PerspectiveCamera(37,1,.3,430);
+  private view=new SurfCamera();
+  private camera=this.view.lens;
   private lip:ReturnType<typeof createWhitewater>;
   private sea:ReturnType<typeof createWater>;
   private actor:ReturnType<typeof createRider>;
@@ -34,11 +32,8 @@ export class CoastalRenderer {
   private light:LightMode='day';
   private study:StudyMode='a';
   private width=1; private height=1; private zoom=1; private angle=38;
-  private anchor=new THREE.Vector2();
-  private desired=new THREE.Vector3();
-  private lookAt=new THREE.Vector3();
-  private focalHeight=0; private frames=0; private lastTime=NaN;
-  private lastState?:SurfState; private options:RenderOptions={};
+  private frames=0; private lastTime=NaN;
+  private lastState?:SurfState; private options:CameraOptions={};
   private colors={foam:new THREE.Vector3(),glass:new THREE.Vector3(),tint:new THREE.Vector3()};
   private previousNight=0;
   constructor(private canvas:HTMLCanvasElement,private art:Paintings,surfer:Awaited<ReturnType<typeof loadSurfer>>) {
@@ -61,7 +56,6 @@ export class CoastalRenderer {
     const ratio=Math.min(devicePixelRatio||1,1.65,2300/this.width,1600/this.height);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.width,this.height,false);
-    this.camera.aspect=this.width/this.height;
   }
   setLight(light:LightMode) {
     const u=this.sea.uniforms;
@@ -75,43 +69,13 @@ export class CoastalRenderer {
   setStudy(study:StudyMode){this.study=study;this.sea.uniforms.study.value=['a','b','c'].indexOf(study)}
   setZoom(zoom:number){this.zoom=THREE.MathUtils.clamp(zoom,.65,1.65)}
   setCameraAngle(angle:number){this.angle=THREE.MathUtils.clamp(angle,30,78)}
-  render(s:SurfState,dt:number,options:RenderOptions={}) {
+  render(s:SurfState,dt:number,options:CameraOptions={}) {
     this.lastState=s;this.options=options;
     const reset=!Number.isFinite(this.lastTime)||s.time<this.lastTime-.03||s.time-this.lastTime>.28;
     const delta=reset?-1:s.time-this.lastTime;
-    const advance=reset?1:smooth(2.8,delta>0?dt:0);
     const u=this.sea.uniforms;
-    const portrait=this.width/this.height<.86;
-    const wideDistance=portrait?17.9:15.4;
-    const distance=options.intro?wideDistance:portrait?12.9:9.35;
-    // Look along the shoulder so the retreating crest cannot mask the rider.
-    const azimuth=(options.intro?-1.10:-1.68)*s.breakDirection;
-    const anchor=options.intro?(portrait?.44:.60):.5;
-    const left=(anchor-.5)*distance*2*tangent*this.camera.aspect;
-    const lead=options.reducedMotion?0:Math.min(s.vx*.14,.6);
-    const targetX=s.x-left*Math.cos(azimuth)+lead;
-    const targetZ=s.z+left*Math.sin(azimuth);
-    this.anchor.x+=(targetX-this.anchor.x)*advance;
-    this.anchor.y+=(targetZ-this.anchor.y)*advance;
-    // Let the camera ride the swell while the board can rise or settle within the frame.
-    const swell=waterHeight(s.x,s.z,s.time,s.breakDirection)+.12;
-    const y=(3.04+(this.angle-38)*.064)*distance/wideDistance+(options.reducedMotion?0:swell*(options.intro?.46:.86));
-    this.focalHeight+=(y-this.focalHeight)*advance;
-    this.desired.set(this.anchor.x+Math.sin(azimuth)*distance,this.focalHeight,this.anchor.y+Math.cos(azimuth)*distance);
-    this.lookAt.set(this.anchor.x,this.focalHeight,this.anchor.y);
-    this.camera.position.copy(this.desired);this.camera.lookAt(this.lookAt);
-    const aspect=this.camera.aspect;
-    const paintingZoom=Math.max(1,this.zoom);
-    const sx=Math.min(1,aspect/ART_ASPECT)/paintingZoom,sy=Math.min(1,ART_ASPECT/aspect)/paintingZoom;
-    // Keep the lighthouse in the portrait crop and sea level stable on ultrawide screens.
-    const pan=options.reducedMotion?0:.012*Math.tanh((s.x+10)/22);
-    const cx=THREE.MathUtils.clamp((1-sx)*(portrait?.81:.51)+pan,Math.min(0,1-sx),Math.max(0,1-sx));
-    const cy=(1-sy)*.45;
-    u.frame.value.set(sx,sy,cx,cy);
-    const horizon=(.449-cy)/sy;
-    this.camera.zoom=this.zoom;this.camera.updateProjectionMatrix();
-    this.camera.projectionMatrix.elements[9]=horizon*2-1;
-    this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
+    this.view.update(s,this.width/this.height,this.angle,this.zoom,options);
+    u.frame.value.copy(this.view.artwork);
     this.sea.water.position.set(Math.round(s.x/2)*2,0,Math.round(s.z/2)*2);
     u.viewport.value.set(this.canvas.width,this.canvas.height);
     u.time.value=s.time;u.direction.value=s.breakDirection;
@@ -130,7 +94,6 @@ export class CoastalRenderer {
     this.previousNight+=((this.light==='moon'?1:0)-this.previousNight)*blend;
     u.night.value=this.previousNight;
     this.lip.update(s,u.foamColor.value);
-    this.camera.updateMatrixWorld();
     this.gulls.update(s.time,this.previousNight,this.camera,u.frame.value);
     this.renderer.render(this.scene,this.camera);this.frames++;this.lastTime=s.time;
   }

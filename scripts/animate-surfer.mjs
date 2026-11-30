@@ -1,7 +1,8 @@
 // Bake the board-space choreography onto the existing Meshy skin. Run with Node.
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { Bone, Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
-import { bindTissue,preserveProfiles } from './tissue-skin.mjs';
+import { bindGluteFolds,bindTissue,preserveProfiles } from './tissue-skin.mjs';
+import { sculptGlutes } from './glute-sculpt.mjs';
 import { bindLegs,kneeRings } from './leg-skin.mjs';
 import { bindWrists } from './wrist-skin.mjs';
 import { tissueMotion } from './tissue-motion.mjs';
@@ -27,7 +28,8 @@ const nodes = gltf.nodes.map(node=>{
 gltf.nodes.forEach((n,i)=>n.children?.forEach(j=>nodes[i].add(nodes[j])));
 const tissueBin=bindTissue(gltf,hipBin,nodes);
 preserveProfiles(gltf,tissueBin);
-const sourceBin=bindLegs(gltf,bindWrists(gltf,tissueBin,nodes),nodes);
+const legBin=bindLegs(gltf,bindWrists(gltf,tissueBin,nodes),nodes);
+const sourceBin=sculptGlutes(gltf,bindGluteFolds(gltf,legBin,nodes));
 const bones = new Map(gltf.skins[0].joints.map(i=>[nodes[i].name,nodes[i]]));
 const v = xyz => new Vector3(...xyz);
 const pos = b => b.getWorldPosition(new Vector3());
@@ -425,6 +427,8 @@ shapes.push(...correctivePoses.map(p=>({name:'Pass'+p.side,pose:p.pass})));
 shapes.push(...ridingHipFits.map(([name,pose])=>({name,pose,upperThighs:true})));
 function shapeWeights(p){
   const seat=p.seat??[0,0];
+  const pass=p.footPass?.[0]??0;
+  const riding=(p.hipFit??Array(ridingHipFits.length-1).fill(0)).map(w=>w*(1-pass));
   const shift=seats.map(sit=>MathUtils.clamp(((p.balance?.[0]??0)-sit.balance[0])/seatedShift,-1,1));
   const deep=Math.sin(2*Math.PI/7);
   const knots=[-1,-deep,-.5,0,.5,deep,1];
@@ -435,7 +439,7 @@ function shapeWeights(p){
   });
   return [...at(3),...(p.fold??[0,0]),...(p.gather??[0,0]),...(p.perch??[0,0]),
     ...(p.transfer??[0,0]),p.step?.[0]??0,p.crouch?.[0]??0,...at(0),...at(6),...at(2),...at(4),
-    ...at(1),...at(5),...(p.pass??[0,0]),...(p.hipFit??Array(9).fill(0))];
+    ...at(1),...at(5),...(p.pass??[0,0]),...riding,pass];
 }
 function morphAccessor(data){
   const indices=[],values=[],min=[0,0,0],max=[0,0,0];
@@ -481,7 +485,7 @@ for(const {name,seconds,pose} of choreography) {
     record(nodes.find(n=>n.name==='Mesh0'),'weights',shapeWeights(p));
     record(hips,'translation',hips.position.toArray());
     for(const b of bones.values()){
-      if((!b.children.length && !/CalfTwist|AnkleFlex|HipFlex|ThighSwing|FemurMid|KneeFlex|DistalHamstring|ProximalCalf|CalfBend|FemurBend|ForearmTwist|WristFlex|PalmHeel/.test(b.name)) || b.name.endsWith('ToeBase'))continue;
+      if((!b.children.length && !/GluteFold|CalfTwist|AnkleFlex|HipFlex|ThighSwing|FemurMid|KneeFlex|DistalHamstring|ProximalCalf|CalfBend|FemurBend|ForearmTwist|WristFlex|PalmHeel/.test(b.name)) || b.name.endsWith('ToeBase'))continue;
       if(kneeRings.some(([part])=>b.name.endsWith(part)))record(b,'translation',b.position.toArray());
       record(b,'rotation',b.quaternion.toArray());
     }

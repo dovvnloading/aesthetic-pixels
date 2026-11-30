@@ -65,7 +65,7 @@ export async function inspection(asset=url,direction:1|-1=1,pixelRatio=1) {
     }
     mesh.material=weightMaterial;
   }
-  return function shot(clip:string,phase:number,angle:keyof typeof views | "LeftHand" | "RightHand" | "LeftFoot" | "RightFoot" | "hipFront" | "hipRear" | "chest" | "glutes" | "legBow" | "legStern" | "legSide", raw=false, weights=false, neutral=false) {
+  return function shot(clip:string,phase:number,angle:keyof typeof views | "LeftHand" | "RightHand" | "LeftFoot" | "RightFoot" | "hipFront" | "hipRear" | "chest" | "glutes" | "legBow" | "legStern" | "legSide" | "seatRear" | "seatProfile" | "seatQuarter", raw=false, weights=false, neutral=false) {
     if(weights)showWeights();else mesh.material=neutral?clay:originalMaterial;
     if(clip==='Bind'){
       mixer.stopAllAction();mesh.skeleton.pose();mesh.morphTargetInfluences?.fill(0);tick=-1;
@@ -89,6 +89,7 @@ export async function inspection(asset=url,direction:1|-1=1,pixelRatio=1) {
     const hipView=angle==='hipFront'||angle==='hipRear';
     const tissueView=angle==='chest'||angle==='glutes';
     const legs=angle==='legBow'||angle==='legStern'||angle==='legSide';
+    const rear=angle==='seatRear'||angle==='seatProfile'||angle==='seatQuarter';
     let legZoom=1;
     if(legs){
       rider.updateMatrixWorld(true);
@@ -103,6 +104,14 @@ export async function inspection(asset=url,direction:1|-1=1,pixelRatio=1) {
         width=Math.max(width,Math.abs(p.x));height=Math.max(height,Math.abs(p.y));
       }
       legZoom=Math.min(2.25,1.24/width,.73/height);
+    }else if(rear){
+      rider.updateMatrixWorld(true);
+      const sk=mesh.skeleton,pelvis=sk.getBoneByName('Hips')!;
+      const delta=pelvis.matrixWorld.clone().multiply(sk.boneInverses[sk.bones.indexOf(pelvis)]);
+      const center=new THREE.Vector3(0,.875,-.045).applyMatrix4(delta);
+      const offset=angle==='seatRear'?[0,.24,-3]:angle==='seatProfile'?[3,.16,-.20]:[2.1,.43,-2.7];
+      camera.position.copy(center).add(new THREE.Vector3(...offset).transformDirection(delta).multiplyScalar(3));
+      camera.up.set(0,1,0).transformDirection(delta);camera.lookAt(center);
     }else if(tissueView){
       rider.updateMatrixWorld(true);
       const pelvis=mesh.skeleton.getBoneByName('Hips')!;
@@ -141,8 +150,9 @@ export async function inspection(asset=url,direction:1|-1=1,pixelRatio=1) {
       if(angle==='above')camera.up.set(1,0,0);
       camera.lookAt(0,center,0);
     }
-    camera.zoom=legs?legZoom:wristView?4.65:tissueView?(angle==='chest'?1.85:2.15):hipView?2.7:close?3.9:clip==='Replay'?.83:1;camera.updateProjectionMatrix();
+    camera.zoom=rear?3.45:legs?legZoom:wristView?4.65:tissueView?(angle==='chest'?1.85:2.15):hipView?2.7:close?3.9:clip==='Replay'?.83:1;camera.updateProjectionMatrix();
     render.render(scene,camera);
+    if(render.getContext().isContextLost())throw Error('The rider inspection lost its WebGL context');
     return raw?render.domElement:render.domElement.toDataURL('image/png').split(',')[1];
   }
 }

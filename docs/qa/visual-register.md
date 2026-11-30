@@ -11,6 +11,8 @@ The screenshots and recordings below come from the running WebGL game. The full 
 | Paddle | [Prone pose](plover-point/paddle.jpg) |
 | Matched ride | [Daylight](plover-point/day.jpg) · [Sunset](plover-point/dusk.jpg) · [Moonlight](plover-point/moon.jpg) |
 | Marked carve silhouette | [Same camera and pose before and after](plover-point/carve-profile.jpg) |
+| Gluteal shape under load | [Matched textured carve and neutral side profiles](plover-point/glute-carve.jpg) · [Complete carve at 60 fps](plover-point/glute-carve.mp4) |
+| Gameplay camera on the second return | [Two waves at 1:01](plover-point/camera-return.jpg) · [Passing crest at normal speed](plover-point/lineup-camera.mp4) |
 | Leg anatomy | [Thirteen poses from three angles](plover-point/leg-pose-review.jpg) and [synchronized nose and tail views at normal speed](plover-point/leg-motion.mp4) |
 | Seat contact | [Gameplay comparison and inspection cameras](plover-point/seated-contact.jpg) |
 | Ankle deformation | [Before and after](plover-point/ankle-comparison.jpg) and [tracked close-ups through a full ride](plover-point/ankle-motion.mp4) |
@@ -51,6 +53,10 @@ The moving hull drives lateral weight transfer at 60 Hz. The pelvis responds fir
 
 ## Executed checks
 
+- Upper glute projection in the bind mesh increased by 6.4 cm on the left and 6.6 cm on the right. At 2.40 seconds in the right carve, the lower left and right surfaces retain 95.5% and 96.8% of their own bind depth. The previous build retained 56.3% and 66.8%. The [measurements](glute-profile.json) weight each material patch by triangle area in the moving pelvis frame. Run `node scripts/glute-profile.mjs` for the full paths and `node scripts/review-rider.mjs --glutes` for textured and neutral-material views.
+
+- The camera check plays two waves with the keyboard, returns to the lineup a second time, and measures the visible rashguard in the rendered desktop and portrait frames as the next crest passes. Run `node scripts/review-lineup.mjs --reduced` against the production build. The camera regression also traces the wave between the lens and both ends of the board on mirrored breaks.
+
 - The [hip-to-ankle measurements](leg-anatomy.json) compare 62 closed cross-sections of the exported skin against the same sections in the bind pose. Run `node scripts/leg-anatomy.mjs` to sample the thirteen clips at 120 Hz and the two fourteen-second gameplay routes at 60 Hz. The audit checks for split UV seams, reversed thigh and calf faces, intersections between the two legs, and penetration at the hip and knee folds. Run `node scripts/review-rider.mjs --contour` to inspect the marked right carve at five points around its deepest crouch. Use `--legs` for textured and neutral-material views of every clip.
 
 - Both filmed rides check the skinned waistband and thighs through the return. The tests also compare the live pose with the same pose on the same pitch with its roll response removed. Near the end of the pop-up the hips shift about 4.6 cm and the base of the neck about 11 cm across the board. The wrist, elbow and pelvis are sampled on every return tick to catch abrupt jumps.
@@ -58,7 +64,7 @@ The moving hull drives lateral weight transfer at 60 Hz. The pelvis responds fir
 - The board tests cover 64 steering and trim schedules across both breaks, with interrupted exits and late catches. The full-ride traces check hull contact at 60 Hz. In the two matched rides, the center deck briefly dipped about 1 cm below the surface during recovery.
 - The 60 Hz simulation tests cover catch timing, paddle power, rail turns, recovery, mirrored directions, framerate independence and the next wave set. The full suite also exercises preferences and prototype preservation.
 - The character tests compare the skinned surface of the exported GLB with triangles of the rendered longboard between animation keys. Separate checks track the underside of the seated pelvis through both idle loops, entering and interrupting strokes, ankle drift, loop seams and frozen photo frames. Twenty-four surface samples stay within 2.5 mm of the deck through both idle loops and span more than 28 cm across the deck and 12 cm along it. The recovery test checks for thigh triangles crossing the waistband and limits fabric stretch on both breaks.
-- The tissue test compares the animated surface with the same limb poses and the five tissue controls at rest. The strongly weighted patches have about 3 cm of secondary excursion during the pop-up. On the return, the chest travels about 5 cm and the upper glutes about 4 cm, measured peak to peak in the attachment frame. Separate tests compare the projected depth of the outermost material points with their bind depth on both sides.
+- The tissue test compares the animated surface with the same limb poses and the tissue controls at rest. Separate tests track the material depth on both sides, the seat contact patch against the deck, and the leading thigh as it passes the waistband. The last check samples the pop-up at 240 Hz through the tuck and foot plant.
 - The wrist test tracks six material cross-sections per hand across all thirteen clips, checks adjacent rotation keys, and checks the return to idle. The contact test measures the palm heel and hand against the rendered deck on both breaks.
 - In the earlier tissue review, Blender imported the 47-joint skin. Across 162 sampled replay poses on each break, the checked chest and arm triangles and the checked glute and limb triangles stayed clear.
 - Both gameplay recordings include the stereo game mix with the Studio score and reactive water effects.

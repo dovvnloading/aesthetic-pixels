@@ -207,8 +207,11 @@ function pop(t) {
   if(t>.47 && t<.66){
     const w=smooth(t,.47,.55)*(1-smooth(t,.55,.66));
     p.hipFit=p.hipFit.map((v,i)=>i===1?w:v*(1-w));
-    p.hips[1]+=.022*w;p.LeftKnee[0]+=.15*w;
+    p.hips[1]+=.044*w;p.LeftKnee[0]+=.26*w;
   }
+  // The femur crosses the front of the pelvis fastest between tuck and
+  // foot plant. Fit this passing pose as well as the two ends of the arc.
+  p.footPass=[smooth(t,.47,.51)*(1-smooth(t,.51,.55))];
   // Unweight the leading palm as the rear foot finds the deck. The trailing
   // palm pushes a beat longer, then sweeps around the hip on a lower arc.
   p.LeftHand=reachPath(t,[[.29,prone.LeftHand],[.43,[.23,.32,.40]],
@@ -240,6 +243,7 @@ export const correctivePoses=[];
 export const ridingHipFits=[
   ['TuckFit',pop(.47)],['LeadFootFit',pop(.55)],['LandingFit',pop(.66)],...[-1,0,1].flatMap((rail,i)=>[.75,.25].map((phase,j)=>[
     ['LeftCarve','Trim','RightCarve'][i]+(j?'Extended':'Loaded'),ride(phase,rail)])),
+  ['PassingWaist',pop(.51)],
 ];
 export const choreography=[
   {name:'Paddle',seconds:PADDLE_CYCLE_SECONDS,pose:t=>paddle(t%1)},
@@ -281,6 +285,11 @@ for(const d of [1,-1]) {
   function mount(t) {
     const p=sequence(t,[[0,sit],[.22,fold],[.45,gather],[.60,kneeling],[.81,prone],[1,glide]]);
     const sweep=smooth(t,.22,.45);
+    // Make room between the lifted thigh and the front of the waist as the
+    // far foot passes the rail. The planted hand carries the short transfer.
+    const clearHip=Math.sin(Math.PI*smooth(t,.224,.351))**2;
+    p.hips[1]+=.029*clearHip;
+    p[far+'Knee'][0]+=d*.10*clearHip;
     p[far+'Foot'][0]+=d*.165*Math.sin(sweep*Math.PI);
     p[near+'Foot'][2]-=.062*Math.sin(sweep*Math.PI);
     p[near+'Foot'][0]-=d*.034*Math.sin(sweep*Math.PI);
@@ -347,7 +356,7 @@ for(const d of [1,-1]) {
       p.LeftFoot[0]+=.18*Math.sin(smooth(t,.33,.67)*Math.PI);
       const openKnee=smooth(t,.29,.40)*(1-smooth(t,.47,.62));
       p.LeftKnee[0]+=1.05*openKnee;p.LeftKnee[1]-=.64*openKnee;
-      p.hips[1]+=.048*smooth(t,.27,.40)*(1-smooth(t,.45,.669));
+      p.hips[1]+=.070*smooth(t,.27,.40)*(1-smooth(t,.45,.669));
     }
     if(t>.33 && t<.67){
       const w=smooth(t,.33,.50)*(1-smooth(t,.50,.67));

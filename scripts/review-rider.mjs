@@ -17,7 +17,7 @@ try {
   const gameplay=hull || process.argv.includes('--gameplay');
   if(!gameplay)await page.evaluate(async ([asset,direction,ratio])=>{
     window.shot=await(await import('/scripts/rider-views.ts')).inspection(asset,direction,ratio);
-  },[process.env.REFERENCE_GLB?'/reference-rider.glb':undefined,process.argv.includes('--left')?-1:1,process.argv.includes('--contour')?2:1]);
+  },[process.env.REFERENCE_GLB?'/reference-rider.glb':undefined,process.argv.includes('--left')?-1:1,process.argv.includes('--contour')||process.argv.includes('--glutes')?2:1]);
   const wrists=process.argv.includes('--wrists');
   if(gameplay){
     const draw=await page.evaluateHandle(async ([direction,idle])=>(await import('/scripts/gameplay-views.ts')).gameplayFrames(direction,idle),
@@ -28,6 +28,25 @@ try {
       for(let i=0;i<count;i+=stride){
         const frame=await draw.evaluate((render,tick)=>render(tick),start+i);
         await writeFile(join(output,name+'-'+String(i/stride).padStart(4,'0')+'.jpg'),Buffer.from(frame,'base64'));
+      }
+    }
+  }else if(process.argv.includes('--glute-motion')){
+    // The full carve lasts 3.2 seconds. Advance it one frame per 1/60 s.
+    for(let i=0;i<192;i++){
+      const data=await page.evaluate(t=>{
+        const frame=window.shot('CarveRight',t,'seatQuarter',true);
+        return frame.toDataURL('image/jpeg',.96).split(',')[1];
+      },i/192);
+      await writeFile(join(output,'carve-'+String(i).padStart(4,'0')+'.jpg'),Buffer.from(data,'base64'));
+    }
+  }else if(process.argv.includes('--glutes')){
+    for(const [clip,phase] of [['Bind',0],['Trim',.25],['CarveLeft',.75],['CarveRight',.75],
+      ['PopUp',.47],['PaddleOutRight',.3],['LineupRight',0],['SettleRight',.77],['SettleLeft',.77]]){
+      for(const angle of ['seatRear','seatProfile','seatQuarter','legStern']){
+        for(const clay of [false,true]){
+          const data=await page.evaluate(([c,t,a,n])=>window.shot(c,t,a,false,false,n),[clip,phase,angle,clay]);
+          await writeFile(join(output,clip+'-'+angle+(clay?'-clay':'')+'.png'),Buffer.from(data,'base64'));
+        }
       }
     }
   }else if(process.argv.includes('--contour')){
@@ -47,7 +66,7 @@ try {
         }
         ctx.fillStyle='#26353b';ctx.fillRect(0,367,1200,39);ctx.fillStyle='#f4ecdc';ctx.font='17px system-ui';
         ctx.fillText('From the nose',16,392);ctx.fillText('From the tail',616,392);
-        ctx.fillText((tick/60).toFixed(2)+' s     1×',1070,392);
+        ctx.fillText((tick/60).toFixed(2)+' s     1Ã—',1070,392);
         return panel.toDataURL('image/jpeg',.95).split(',')[1];
       };
     });

@@ -33,9 +33,12 @@ export function hipClearance(points,faces){
         const d=offset.subVectors(v,nearest).lengthSq();
         if(d<minimum){minimum=d;signed=offset.dot(w.normal);normal=w.normal;}
       }
-      if(normal && signed<.005){
+      // The front outer thigh sweeps past the hem between fitted poses.
+      // Allow for that arc when shaping the loaded crease on either side.
+      const margin=.005+.006*MathUtils.smootherstep(Math.abs(p.x),.07,.13)*MathUtils.smootherstep(p.z,.035,.09);
+      if(normal && signed<margin){
         const extent=MathUtils.smootherstep(p.y,.664,.723)*(1-MathUtils.smootherstep(p.y,.839,.856));
-        v.addScaledVector(normal,extent*(.005-signed)*(1-MathUtils.smootherstep(Math.sqrt(minimum),.015,.024)));
+        v.addScaledVector(normal,extent*(margin-signed)*(1-MathUtils.smootherstep(Math.sqrt(minimum),.015,.024)));
       }
     }
   };
