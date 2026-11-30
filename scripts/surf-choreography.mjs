@@ -9,7 +9,10 @@ const mix = MathUtils.lerp;
 const blendVector = (a,b,t) => a.map((v,i)=>mix(v,b[i],t));
 
 function blend(a,b,t) {
-  return Object.fromEntries(Object.keys({...a,...b}).map(k=>[k,blendVector(a[k]??[0,0],b[k]??[0,0],t)]));
+  return Object.fromEntries(Object.keys({...a,...b}).map(k=>{
+    const from=a[k]??b[k].map(()=>0),to=b[k]??a[k].map(()=>0);
+    return [k,blendVector(from,to,t)];
+  }));
 }
 
 // Interpolate targets before solving the joints so a planted hand or foot stays planted.
@@ -28,20 +31,20 @@ const sides=['Left','Right'];
 function seated(t,d) {
   const breath=Math.sin(t*tau/7), glance=Math.sin(t*tau/7-.4);
   const p={
-    seat:d===1?[1,0]:[0,1], hips:[-d*.040,.101,-.273],
+    seat:d===1?[1,0]:[0,1], hips:[-d*.096,.006,-.273],
     // Euler angles in YXZ order, stored as [pitch,yaw,roll].
-    pelvis:[-.22,.055*d,0],
+    pelvis:[-.14,-.22*d,.025*d],
     chest:[.075-.041*breath,.13*d*glance,-.016*breath],
     head:[-.03-.04*breath,d*(-.17+.35*glance),.035*glance],
   };
   for(const side of sides) {
     const sign=side==='Left'?1:-1, near=sign===-d;
-    p[side+'Foot']=near?[sign*.516,-.115,-.025]:[sign*.125,.108,.365];
+    p[side+'Foot']=near?[sign*.535,-.19,.165]:[sign*.105,.107,.468];
     p[side+'Sole']=[near?.45:-.79,sign*.09,0];
     p[side+'FreeAnkle']=[near?1:0];
-    p[side+'Knee']=near?[sign, .50,-.20]:[sign*.55,.67,1];
-    p[side+'Hand']=near?[sign*.231,.233+.004*breath,-.235]:[sign*.198,.079,-.407];
-    p[side+'Fingers']=near?[sign*.36,-.55,.72]:[sign*.08,-.65,-.75];
+    p[side+'Knee']=near?[sign*.7,.07,.78]:[sign*.22,1,.38];
+    p[side+'Hand']=near?[sign*.274,.271+.004*breath,-.080]:[sign*.118,.067,-.365];
+    p[side+'Fingers']=near?[sign*.36,-.55,.72]:[sign*.29,-.23,-.93];
     p[side+'Elbow']=[sign*.7,-.38,-.70];
   }
   return p;
@@ -183,9 +186,11 @@ finish.hips=[.018,.727,-.101];finish.pelvis=[.06,-1.15,-.04];
 finish.chest=[.008,.30,.045];finish.head=[-.09,1.05,.04];
 finish.LeftHand=[-.10,1.11,.60];finish.RightHand=[.18,.92,-.55];
 const lowered=blend(land,finish,.23);
-lowered.hips=[.014,.433,-.10];lowered.chest=[.22,.19,-.06];
+lowered.crouch=[1];
+lowered.hips=[.014,.496,-.10];lowered.pelvis=[.37,-1.1,-.02];lowered.chest=[.13,.19,-.06];
 function exit(t) { return sequence(t,[[0,trim],[.40,finish],[1,lowered]]); }
 
+export const correctivePoses=[];
 export const choreography=[
   {name:'Paddle',seconds:PADDLE_CYCLE_SECONDS,pose:t=>paddle(t%1)},
   {name:'Catch',seconds:.20,pose:t=>blend(glide,prone,smooth(t,0,1))},
@@ -212,6 +217,8 @@ for(const d of [1,-1]) {
     fold[side+'Hand']=[sign*.195,.115,.60];gather[side+'Hand']=[sign*.18,.060,.54];
     fold[side+'Fingers']=[sign*.22,-.35,.91];gather[side+'Fingers']=[sign*.13,-.25,.96];
   }
+  const weights=d===1?[1,0]:[0,1];
+  fold.seat=[0,0];gather.seat=[0,0];fold.fold=weights;gather.gather=weights;
   function liftHands(p,amount) {
     for(const side of sides) {
       const sign=side==='Left'?1:-1;
@@ -225,21 +232,44 @@ for(const d of [1,-1]) {
     const p=sequence(t,[[0,sit],[.22,fold],[.45,gather],[.60,kneeling],[.81,prone],[1,glide]]);
     return t>0&&t<.28?liftHands(p,Math.sin(Math.PI*t/.28)**2):p;
   }
+  // Leave the wave in the riding stance. Transfer the load to the lead foot
+  // while the trailing leg swings past the rail, then sit back onto the deck.
+  // On the opposite break the rear foot travels around the far rail to the nose.
+  const stepOut=blend(lowered,sit,.36),perch=blend(lowered,sit,.78);
+  stepOut.crouch=[0];perch.crouch=[0];
+  stepOut.seat=[0,0];stepOut.step=[1];
+  stepOut.hips=[-.035,.477,-.15];stepOut.pelvis=[.32,-.82,-.035];stepOut.chest=[.06,.13,0];
+  stepOut.LeftFoot=[.069,.119,.38];stepOut.RightFoot=[-.405,.115,-.29];
+  stepOut.LeftKnee=[-.22,.52,.85];stepOut.RightKnee=[-.94,.02,.50];
+  stepOut.LeftHand=[.267,.51,.20];stepOut.RightHand=[-.54,.62,-.13];
+  perch.hips=[-d*.086,.133,-.236];perch.pelvis=[-.01,-.37*d,.025*d];perch.chest=[.075,.04*d,0];
+  perch[near+'Foot']=[-d*.51,-.105,.07];
+  perch[far+'Foot']=d===1?[.104,.11,.449]:[-.31,.104,.452];
+  perch[near+'Knee']=[-d*.65,.14,.8];perch[far+'Knee']=[d*.42,.75,.75];
+  perch[near+'Hand']=[-d*.402,.441,.005];perch[far+'Hand']=[d*.233,.213,-.319];
+  perch[far+'Fingers']=[d*.31,-.25,-.92];
+  perch.seat=[0,0];perch.perch=weights;
   function settle(t) {
-    const p=sequence(t,[[0,lowered],[.36,kneeling],[.55,gather],[.76,fold],[1,sit]]);
-    if(t<.36) {
-      const arc=Math.sin(Math.PI*smooth(t,0,.36));
-      p.LeftFoot[0]+=.24*arc;
-      p.RightHand[0]-=.12*arc;
-      p.LeftKnee[0]+=.82*arc;
-      p.hips[1]+=.085*arc;
+    const p=sequence(t,[[0,lowered],[.33,stepOut],[.67,perch],[1,sit]]);
+    p.hips[1]+=.075*Math.sin(Math.PI*smooth(t,.33,.67))**2;
+    const reach=Math.sin(Math.PI*smooth(t,.06,1));
+    p[near+'Hand'][1]+=.095*reach;
+    p[near+'Hand'][0]-=d*.06*reach;
+    if(d<0){
+      const lift=smooth(t,.33,.67);
+      p.LeftFoot[0]+=.18*Math.sin(lift*Math.PI);
+      p.RightFoot[0]-=.14*Math.sin(lift*Math.PI);
+      p.RightFoot[1]+=.032*Math.sin(smooth(t,.67,1)*Math.PI);
     }
-    // The far hand passes above the returning toes as the rider sits back.
-    const clearToes=smooth(t,.60,.71)*(1-smooth(t,.77,.89));
-    p[far+'Hand'][1]+=.145*clearToes;
-    p[far+'Hand'][0]+=d*.096*clearToes;
-    return t>.72&&t<1?liftHands(p,Math.sin(Math.PI*(t-.72)/.28)**2):p;
+    if(t>.33 && t<.67){
+      const w=smooth(t,.33,.50)*(1-smooth(t,.50,.67));
+      p.step=[(p.step?.[0]??0)*(1-w)];
+      p.perch=p.perch.map(value=>value*(1-w));
+      p.transfer=weights.map(value=>value*w);
+    }
+    return p;
   }
+  correctivePoses.push({side,sit,fold,gather,perch,stepOut,lowered,transfer:settle(.50)});
   choreography.push(
     {name:'Lineup'+side,seconds:7,pose:t=>seated(t*7,d)},
     {name:'PaddleOut'+side,seconds:PADDLE_OUT_SECONDS,pose:mount},

@@ -41,7 +41,7 @@ Use GPT Image for paintings and texture artwork. For character meshes, generate 
 
 ### Surfer
 
-Meshy generated and textured the surfer from the reference. The game model uses the 10,296-face quad remesh, humanoid rig and embedded PBR materials. The FBX master retains the 2K textures. The runtime GLB uses compressed textures and a 32-joint skin, including calf-twist and ankle-flex joints. The GLB contains thirteen authored clips for lineup idle, lowering to paddle, alternating strokes, bracing, pop-up, trim, left and right turns, kick-out and settling back onto the board. The seated transitions have variants for both break directions.
+Meshy generated and textured the surfer from the reference. The game model uses the 10,296-face quad remesh, humanoid rig and embedded PBR materials. The FBX master retains the 2K textures. The runtime GLB uses compressed textures and a 36-joint skin with separate hip flexion, thigh rotation, calf twist and ankle flexion controls. The GLB contains thirteen authored clips for lineup idle, lowering to paddle, alternating strokes, bracing, pop-up, trim, left and right turns, kick-out and settling back onto the board. The seated transitions have variants for both break directions.
 
 Edit the board-space hand, foot and body targets in [the choreography](../scripts/surf-choreography.mjs). Run `node --experimental-strip-types scripts/animate-surfer.mjs` to bake them onto the Meshy rig. The baker uses the exported limb lengths and sole geometry. Import the GLB into Blender to inspect the clips as actions.
 

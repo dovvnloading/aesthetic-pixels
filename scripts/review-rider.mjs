@@ -13,7 +13,9 @@ try {
   await page.route('**/rider-review',r=>r.fulfill({contentType:'text/html',body:'<title>Rider review</title>'}));
   if(process.env.REFERENCE_GLB)await page.route('**/reference-rider.glb',route=>route.fulfill({path:resolve(process.env.REFERENCE_GLB),contentType:'model/gltf-binary'}));
   await page.goto(server.resolvedUrls.local[0]+'rider-review');
-  await page.evaluate(async asset=>{window.shot=await(await import('/scripts/rider-views.ts')).inspection(asset)},process.env.REFERENCE_GLB?'/reference-rider.glb':undefined);
+  await page.evaluate(async ([asset,direction])=>{
+    window.shot=await(await import('/scripts/rider-views.ts')).inspection(asset,direction);
+  },[process.env.REFERENCE_GLB?'/reference-rider.glb':undefined,process.argv.includes('--left')?-1:1]);
   if(process.argv.includes('--motion')){
     const movie=await page.evaluateHandle(()=>{
       const film=document.createElement('canvas');film.width=1080;film.height=440;
@@ -30,6 +32,14 @@ try {
     for(let tick=0;tick<=840;tick+=2){
       const frame=await movie.evaluate((render,t)=>render(t),tick);
       await writeFile(join(output,'frame-'+String(tick/2).padStart(4,'0')+'.jpg'),Buffer.from(frame,'base64'));
+    }
+  }else if(process.argv.includes('--hips')){
+    // Fixed ticks keep the old and revised recoveries synchronized at 60 Hz.
+    for(let tick=636;tick<=780;tick+=2){
+      for(const angle of ['hipFront','hipRear','bow']){
+        const frame=await page.evaluate(([t,view])=>window.shot('Replay',t,view),[tick,angle]);
+        await writeFile(join(output,'tick-'+tick+'-'+angle+'.png'),Buffer.from(frame,'base64'));
+      }
     }
   }else{
     const phases={

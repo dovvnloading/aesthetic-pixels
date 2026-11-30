@@ -12,6 +12,7 @@ The screenshots and recordings below come from the running WebGL game. The sourc
 | Matched ride | [Daylight](plover-point/day.jpg) · [Sunset](plover-point/dusk.jpg) · [Moonlight](plover-point/moon.jpg) |
 | Seat contact | [Gameplay comparison and inspection cameras](plover-point/seated-contact.jpg) |
 | Ankle deformation | [Before and after](plover-point/ankle-comparison.jpg) and [tracked close-ups through a full ride](plover-point/ankle-motion.mp4) |
+| Return to the lineup at 00:12 | [Matched frame](plover-point/hip-comparison.jpg) and [the transition at half speed](plover-point/hip-motion.mp4) |
 | Moving contacts | [Board and rider close-ups](plover-point/board-contact.jpg) |
 | Character animation | [14-second close-up with stereo game audio](plover-point/surfer-motion.mp4), cropped from a 2048 � 1152 gameplay recording. |
 | Complete rides | [Right-hand break](plover-point/right-ride.webm) · [Left-hand break](plover-point/left-ride.webm) |
@@ -30,10 +31,12 @@ The seated surfer rests one calf over the rail and the opposite foot on deck. Th
 
 The ankle cameras follow the left and right feet at the same simulation ticks as the gameplay replay. Use `--ankles` with the rider review script for stills or `--motion` for the 30 fps frame sequence. The rig adds a calf twist and a half-bend joint on each side. Regression tests measure the area enclosed by material rings through the ankles, check adjacent rotation keys, and check the transition back to the seated feet.
 
+The bow and tail inspection cameras follow the pelvis during recovery. Run `node scripts/review-rider.mjs --hips` for the right-hand break and add `--left` for the mirrored route. At tick 720, the 95th percentile of waistband edge stretch fell from 47% to 12% relative to the standing mesh. The rig uses separate rotation controls for the pelvis and thighs, with corrective shapes for the compressed front hip and back of the knee. The rider shifts weight to the lead foot before stepping over the rail.
+
 ## Executed checks
 
 - The 60 Hz simulation tests cover catch timing, paddle power, rail turns, recovery, mirrored directions, framerate independence and the next wave set. The full suite also exercises preferences and prototype preservation.
-- The character tests compare the skinned surface of the exported GLB with triangles of the rendered longboard between animation keys. Separate checks track the rear and center seam of the shorts through both idle loops, entering and interrupting strokes, ankle drift, loop seams and frozen photo frames. The seated contact samples span more than 24 cm across the deck and 5 cm along it.
+- The character tests compare the skinned surface of the exported GLB with triangles of the rendered longboard between animation keys. Separate checks track the rear and center seam of the shorts through both idle loops, entering and interrupting strokes, ankle drift, loop seams and frozen photo frames. Twenty-four fabric samples stay within 2.5 mm of the deck through both idle loops and span more than 28 cm across the deck and 12 cm along it. The recovery test checks for thigh triangles crossing the waistband and limits fabric stretch on both breaks.
 - Both gameplay recordings include the stereo game mix with the Studio score and reactive water effects.
 - Both deterministic recorded routes contain a catch, a pop-up, two steering reversals, a kick-out, recovery and a return to the lineup. The recorded scripts each completed one ride. The corresponding simulation trace measured 27.59 m down the line.
 - Playwright opened the self-contained production HTML directly from disk with networking disabled. The desktop path exercised actual keyboard controls, audio activation, lighting and settings persistence, pause, photo export and Drift.

@@ -1,4 +1,5 @@
-import {MathUtils,Matrix4} from 'three';
+import {Matrix4,Vector3} from 'three';
+import {hipSurface} from './hip-surface.mjs';
 import {DECK_HEIGHT,deckHeight} from '../src/render/longboard.ts';
 
 // Evaluate the same four-weight skin as the renderer. Use deck clearance at each
@@ -19,7 +20,7 @@ export function skinSupport(gltf,bytes,nodes) {
   const inverse=skin.joints.map((_,i)=>new Matrix4().fromArray(Array.from({length:16},(_,j)=>ibm(i,j))));
   const palette=inverse.map(()=>new Matrix4());
   const groups=new Map(), all=[];
-  let seatWeights=[0,0];
+  let shapeWeights=[];
   for(let i=0;i<gltf.accessors[primitive.attributes.POSITION].count;i++) {
     const x=xyz(i,0),y=xyz(i,1),z=xyz(i,2), influences=[];
     let strongest=-1,name='';
@@ -30,10 +31,13 @@ export function skinSupport(gltf,bytes,nodes) {
       if(w>strongest){strongest=w;name=nodes[skin.joints[b]].name;}
     }
     const part=name.replace(/Toe.*/,'Foot').replace(/_End/,'');
-    const v={x,y,z,influences,seat:[]};
+    const v={x,y,z,influences,correctives:[]};
     if(!groups.has(part))groups.set(part,[]);
     groups.get(part).push(v);all.push(v);
   }
+  const index=read(primitive.indices,1),normal=read(primitive.attributes.NORMAL,3);
+  all.forEach((v,i)=>{v.i=i;v.normal=new Vector3(normal(i,0),normal(i,1),normal(i,2));});
+  const fit=hipSurface(all,Array.from({length:gltf.accessors[primitive.indices].count},(_,i)=>index(i,0)));
   function update() {
     nodes.filter(n=>!n.parent).forEach(n=>n.updateMatrixWorld(true));
     skin.joints.forEach((j,i)=>palette[i].multiplyMatrices(nodes[j].matrixWorld,inverse[i]));
@@ -42,8 +46,8 @@ export function skinSupport(gltf,bytes,nodes) {
     let gap=Infinity;
     for(const vertex of (part?groups.get(part):all)){
       let {x,y,z,influences}=vertex;
-      for(let i=0;i<vertex.seat.length;i++){
-        const d=vertex.seat[i],w=seatWeights[i];
+      for(let i=0;i<vertex.correctives.length;i++){
+        const d=vertex.correctives[i],w=shapeWeights[i];
         if(d && w){x+=d[0]*w;y+=d[1]*w;z+=d[2]*w;}
       }
       let px=0,py=0,pz=0;
@@ -57,30 +61,23 @@ export function skinSupport(gltf,bytes,nodes) {
     }
     return gap;
   }
-  function seatShape(side) {
-    // Invert the blended skin matrix to express the pressure deformation in bind
-    // space. The exported morph follows the original bones, normals and UV seams.
-    const deltas=new Float32Array(all.length*3),matrix=new Matrix4();
-    all.forEach(({x,y,z,influences,seat},i)=>{
-      const heel=y<.082 && z<.023 && (side===0?x>0:x<0);
-      if(!heel && (y<.57 || y>.98 || Math.abs(x)>.25))return;
+  function corrective(index,seated) {
+    const matrix=new Matrix4();
+    const shape=fit(({influences})=>{
       const m=matrix.elements;m.fill(0);
       for(const {m:bone,w} of influences)for(let k=0;k<16;k++)m[k]+=bone[k]*w;
-      const px=m[0]*x+m[4]*y+m[8]*z+m[12],py=m[1]*x+m[5]*y+m[9]*z+m[13];
-      const pz=m[2]*x+m[6]*y+m[10]*z+m[14],gap=py+DECK_HEIGHT-deckHeight(px,pz);
-      // Linear skinning pulls the inseam up between the turned thighs. Restore
-      // the soft-tissue volume behind the seam before shaping its loaded surface.
-      const seam=heel?0:Math.exp(-Math.pow(x/.076,2)) * Math.exp(-Math.pow((y-.803)/.077,4));
-      const back=1-MathUtils.smoothstep(z,.005,.078);
-      const settle=.068*seam*back;
-      if(gap>.012 && settle<.0001)return;
-      const dy=Math.max(-settle,.0005-gap);
-      const dz=-.016*seam*back;
-      matrix.invert();
-      const delta=[m[4]*dy+m[8]*dz,m[5]*dy+m[9]*dz,m[6]*dy+m[10]*dz];
-      seat[side]=delta;deltas.set(delta,i*3);
+      return matrix;
+    },(rest,p)=>{
+      if(!seated)return;
+      const heel=rest.y<.082 && rest.z<.023 && (index===0?rest.x>0:rest.x<0);
+      if(!heel && (rest.y<.57 || rest.y>.94 || Math.abs(rest.x)>.24))return;
+      p.y=Math.max(p.y,deckHeight(p.x,p.z)-DECK_HEIGHT+.0005);
     });
-    return deltas;
+    all.forEach((v,i)=>{
+      const delta=shape.position.subarray(i*3,i*3+3);
+      if(delta.some(n=>n!==0))v.correctives[index]=delta;
+    });
+    return shape;
   }
-  return {update,clearance,seatShape,setSeatWeights(weights){seatWeights=weights??[0,0];}};
+  return {update,clearance,corrective,setShapeWeights(weights){shapeWeights=weights;}};
 }

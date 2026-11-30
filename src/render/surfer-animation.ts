@@ -27,7 +27,10 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
   const bones = skeleton.bones;
   const rootTrack = new THREE.VectorKeyframeTrack(hips.name+'.position',[0],hips.position.toArray());
   const rotationTracks = bones.map(bone => new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',[0],bone.quaternion.toArray()));
-  const interrupted = mixer.clipAction(new THREE.AnimationClip('Interrupted',1,[rootTrack,...rotationTracks])).play();
+  const mesh=body.getObjectByName('Mesh0') as THREE.SkinnedMesh;
+  const weights=mesh.morphTargetInfluences!;
+  const shapeTrack=new THREE.NumberKeyframeTrack(mesh.name+'.morphTargetInfluences',[0],weights);
+  const interrupted = mixer.clipAction(new THREE.AnimationClip('Interrupted',1,[rootTrack,shapeTrack,...rotationTracks])).play();
   interrupted.paused = true;
   interrupted.weight = 0;
   const entryLength = actions.get('PaddleOutRight')!.getClip().duration;
@@ -74,6 +77,7 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
         transitionLength=0;
       } else if(exiting && !unwind) {
         hips.position.toArray(rootTrack.values);
+        shapeTrack.values.set(weights);
         bones.forEach((bone,i) => bone.quaternion.toArray(rotationTracks[i].values));
         transitionStart = s.time;
         transitionLength = s.mode === 'recovery' ? .24 : .18;

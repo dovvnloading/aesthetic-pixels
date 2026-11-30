@@ -44,22 +44,20 @@ test('both seated poses keep a broad patch of the rear shorts on the rendered de
   const {animator,rider,mesh,height}=await rig(),state=new SurfSimulation().state;
   // Points on the teal fabric, spread across both buttocks and front-to-back.
   // A foot, thigh or dangling finger cannot satisfy this contact assertion.
-  const samples={
-    Right:[3386,6684,659,3353,3417,9804,13603,10020,6674,13599,10026,9808,6659,13598,9802,6668],
-    Left:[11594,13599,659,3353,3424,9802,6674,6652,13603,6657,6659,6651,6668,3417,10026,6653],
-  };
+  const samples=[6657,10017,13610,14124,3387,6679,11589,13598,3353,10031,11605,10029,
+    13609,6659,11595,3356,11593,13603,6652,10030,14112,11599,6674,6668];
   for(const direction of [1,-1] as const){
     state.breakDirection=direction;
     for(let i=0;i<=180;i++){
       state.time=i*7/180;animator.update(state);rider.updateMatrixWorld(true);
-      const patch=samples[direction===1?'Right':'Left'].map(index=>{
+      const patch=samples.map(index=>{
         const v=mesh.getVertexPosition(index,new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
         const gap=v.y-height(v.x,v.z);
         assert.ok(gap>=-.0008 && gap<.0025,'shorts '+index+' clearance '+gap);
         return v;
       });
       const size=new THREE.Box3().setFromPoints(patch).getSize(new THREE.Vector3());
-      assert.ok(size.x>.24 && size.z>.05);
+      assert.ok(size.x>.28 && size.z>.12);
     }
   }
 });

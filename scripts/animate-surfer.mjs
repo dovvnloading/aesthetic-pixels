@@ -1,15 +1,16 @@
 // Bake the board-space choreography onto the existing Meshy skin. Run with Node.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Bone, Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
+import { refineHips } from './hip-skin.mjs';
 import { refineAnkles } from './ankle-skin.mjs';
 import { skinSupport } from './skin-support.mjs';
-import { choreography } from './surf-choreography.mjs';
+import { choreography,correctivePoses } from './surf-choreography.mjs';
 
 const asset = new URL('../src/art/plover-surfer.glb',import.meta.url);
 const bytes = readFileSync(asset);
 const jsonEnd = 20 + bytes.readUInt32LE(12);
 const gltf = JSON.parse(bytes.toString('utf8',20,jsonEnd));
-const sourceBin = refineAnkles(gltf,bytes.subarray(jsonEnd+8));
+const sourceBin = refineHips(gltf,refineAnkles(gltf,bytes.subarray(jsonEnd+8)));
 const nodes = gltf.nodes.map(node=>{
   const bone=new Bone();
   bone.name=node.name;
@@ -157,6 +158,26 @@ function offset(bone,delta) {
   // Delta is expressed in the character's neutral anatomical coordinates.
   b.quaternion.copy(local).multiply(rest.clone().invert()).multiply(angles(delta)).multiply(rest);
 }
+function poseHand(arm,fingertip,direction,palmLoad) {
+  arm.c.quaternion.copy(bind.get(arm.c.name).local);
+  aim(arm.c,fingertip,direction);
+  if(!palmLoad)return;
+  const sign=arm.c.name.startsWith('Left')?1:-1;
+  const rest=bind.get(arm.c.name);
+  const axis=bind.get(fingertip.name).point.clone().sub(rest.point);
+  const handBasis=basis(axis,new Vector3(sign*.91,.35,.22));
+  const planted=basis(direction,new Vector3(0,1,0)).multiply(handBasis.invert()).multiply(rest.world);
+  turn(arm.c,rot(arm.c).slerp(planted,palmLoad));
+}
+function poseHip(side,leg){
+  const pelvis=rot(hips).multiply(bind.get('Hips').world.clone().invert());
+  const thigh=rot(leg.a).multiply(bind.get(side+'UpLeg').world.clone().invert());
+  const axis=bind.get(side+'Leg').point.clone().sub(bind.get(side+'UpLeg').point).normalize();
+  const swing=new Quaternion().setFromUnitVectors(axis.clone().applyQuaternion(pelvis),axis.applyQuaternion(thigh));
+  const swung=swing.clone().multiply(pelvis);
+  turn(bones.get(side+'HipFlex'),new Quaternion().slerp(swing,.50).multiply(pelvis).multiply(bind.get(side+'HipFlex').world));
+  turn(bones.get(side+'ThighSwing'),swung.slerp(thigh,.16).multiply(bind.get(side+'ThighSwing').world));
+}
 function poseAnkle(side,leg,wanted,loose,dangling) {
   const shin=rot(leg.b).multiply(bind.get(side+'Leg').world.clone().invert());
   const rotation=wanted.clone();
@@ -191,7 +212,7 @@ function poseAnkle(side,leg,wanted,loose,dangling) {
   turn(bones.get(side+'AnkleFlex'),lower.slerp(rotation,.52).multiply(bind.get(side+'AnkleFlex').world));
 }
 function apply(p, fitting=false) {
-  support.setSeatWeights(p.seat);
+  support.setShapeWeights(fitting?[]:shapeWeights(p));
   for(const [name,b] of bones) b.quaternion.copy(bind.get(name).local);
   hips.position.fromArray(p.hips);
   turn(hips,angles(p.pelvis).multiply(bind.get('Hips').world));
@@ -211,6 +232,7 @@ function apply(p, fitting=false) {
     for(const point of sole) floor=Math.max(floor,.002+railRoom-point.dot(upInFootSpace));
     target[1]=MathUtils.lerp(target[1],floor,inboard);
     solve(leg,target,p[side+'Knee'],.049);
+    poseHip(side,leg);
     poseAnkle(side,leg,rotation,loose,dangling);
     // Set the heel on the real cambered deck independently of the seat.
     const seated=(p.seat?.[0]??0)+(p.seat?.[1]??0);
@@ -223,13 +245,14 @@ function apply(p, fitting=false) {
       if(Number.isFinite(gap))target[1]-=inboard*seated*(gap-heelGap);
       const interval=sampleInterval;sampleInterval=0;
       solve(leg,target,p[side+'Knee'],.049,true);sampleInterval=interval;
+      poseHip(side,leg);
       poseAnkle(side,leg,rotation,loose,dangling);
     }
     leg.lastTwist=leg.nextTwist;leg.lastAnkle=leg.nextAnkle;
     solve(arm,p[side+'Hand'],p[side+'Elbow']);
     const fingertip=bones.get(side+'Hand_End'),direction=v(p[side+'Fingers']);
-    aim(arm.c,fingertip,direction);
     const palm=p.seat?.[side==='Left'?0:1]??0;
+    poseHand(arm,fingertip,direction,palm);
     if(palm>.001) {
       // The rear palm bears weight with the pelvis. Correct the wrist, so a long
       // finger touching the deck can never lift the entire seat off the board.
@@ -240,7 +263,7 @@ function apply(p, fitting=false) {
         if(!Number.isFinite(gap) || Math.abs(gap-.002)<.0005)break;
         const wrist=pos(arm.c);wrist.y-=palm*(gap-.002);
         solve(arm,wrist.toArray(),p[side+'Elbow']);
-        arm.c.quaternion.copy(bind.get(side+'Hand').local);aim(arm.c,fingertip,direction);
+        poseHand(arm,fingertip,direction,palm);
       }
       sampleInterval=dt;
     }
@@ -258,26 +281,48 @@ gltf.asset.extras={...gltf.asset.extras,aftertideBindData:base};
 gltf.accessors.length=base.accessors;gltf.bufferViews.length=base.views;gltf.animations=[];
 const chunks=[sourceBin.subarray(0,base.length)];
 let offsetBytes=base.length;
-function accessor(values,width,min,max) {
-  const data=Float32Array.from(values);
+function bufferView(data){
   const padding=(4-offsetBytes%4)%4;
   if(padding){chunks.push(Buffer.alloc(padding));offsetBytes+=padding;}
   const view=gltf.bufferViews.push({buffer:0,byteOffset:offsetBytes,byteLength:data.byteLength})-1;
-  chunks.push(Buffer.from(data.buffer));offsetBytes+=data.byteLength;
+  chunks.push(Buffer.from(data.buffer,data.byteOffset,data.byteLength));offsetBytes+=data.byteLength;
+  return view;
+}
+function accessor(values,width,min,max) {
+  const data=Float32Array.from(values),view=bufferView(data);
   return gltf.accessors.push({bufferView:view,componentType:5126,count:data.length/width,
     type:{1:'SCALAR',3:'VEC3',4:'VEC4'}[width],...(min?{min,max}:{})})-1;
 }
-// Flatten the loaded underside of the shorts over a contact patch for each seat.
 const primitive=gltf.meshes[0].primitives[0];
-primitive.targets=['Right','Left'].map((side,i)=>{
-  apply(choreography.find(c=>c.name==='Lineup'+side).pose(0),true);
-  const delta=support.seatShape(i),min=[0,0,0],max=[0,0,0];
-  for(let j=0;j<delta.length;j++){min[j%3]=Math.min(min[j%3],delta[j]);max[j%3]=Math.max(max[j%3],delta[j]);}
-  return {POSITION:accessor(delta,3,min,max)};
+const shapes=['sit','fold','gather','perch','transfer'].flatMap(key=>correctivePoses.map(p=>({
+  name:({sit:'Seated',fold:'Folded',gather:'Gathered',perch:'Perched',transfer:'Transfer'})[key]+p.side,pose:p[key],seated:key==='sit'
+})));
+shapes.push({name:'StepOut',pose:correctivePoses[0].stepOut,seated:false},
+  {name:'Lowered',pose:correctivePoses[0].lowered,seated:false});
+function shapeWeights(p){return [...(p.seat??[0,0]),...(p.fold??[0,0]),...(p.gather??[0,0]),...(p.perch??[0,0]),...(p.transfer??[0,0]),p.step?.[0]??0,p.crouch?.[0]??0];}
+function morphAccessor(data){
+  const indices=[],values=[],min=[0,0,0],max=[0,0,0];
+  for(let i=0;i<data.length;i+=3){
+    if(!data[i]&&!data[i+1]&&!data[i+2])continue;
+    indices.push(i/3);
+    for(let j=0;j<3;j++){
+      const value=data[i+j];values.push(value);min[j]=Math.min(min[j],value);max[j]=Math.max(max[j],value);
+    }
+  }
+  // Only the moving patches occupy space in the shipped asset.
+  const sparse={count:indices.length,indices:{bufferView:bufferView(Uint16Array.from(indices)),componentType:5123},
+    values:{bufferView:bufferView(Float32Array.from(values))}};
+  return gltf.accessors.push({componentType:5126,type:'VEC3',count:data.length/3,min,max,sparse})-1;
+}
+primitive.targets=shapes.map(({pose,seated},i)=>{
+  apply(pose,true);
+  const shape=support.corrective(i,seated);
+  return {POSITION:morphAccessor(shape.position),NORMAL:morphAccessor(shape.normals)};
 });
-gltf.meshes[0].weights=[0,0];gltf.meshes[0].extras={...gltf.meshes[0].extras,targetNames:['SeatedRight','SeatedLeft']};
+gltf.meshes[0].weights=shapes.map(()=>0);
+gltf.meshes[0].extras={...gltf.meshes[0].extras,targetNames:shapes.map(s=>s.name)};
 for(const {name,seconds,pose} of choreography) {
-  const frames=Math.ceil(seconds*(/PaddleOut|Settle/.test(name)?120:seconds<2?60:30)), times=[], tracks=new Map();
+  const frames=Math.ceil(seconds*(/PaddleOut|Settle|PopUp/.test(name)?120:seconds<2?60:30)), times=[], tracks=new Map();
   const record=(node,path,value)=>{
     const key=node.name+'.'+path;
     if(!tracks.has(key))tracks.set(key,{node:nodes.indexOf(node),path,width:value.length,values:[]});
@@ -290,10 +335,10 @@ for(const {name,seconds,pose} of choreography) {
     sampleInterval=i===0?0:seconds/frames;
     const p=pose(i/frames);
     times.push(i*seconds/frames);apply(p);
-    record(nodes.find(n=>n.name==='Mesh0'),'weights',p.seat??[0,0]);
+    record(nodes.find(n=>n.name==='Mesh0'),'weights',shapeWeights(p));
     record(hips,'translation',hips.position.toArray());
     for(const b of bones.values()){
-      if((!b.children.length && !/CalfTwist|AnkleFlex/.test(b.name)) || b.name.endsWith('Shoulder') || b.name.endsWith('ToeBase'))continue;
+      if((!b.children.length && !/CalfTwist|AnkleFlex|HipFlex|ThighSwing/.test(b.name)) || b.name.endsWith('Shoulder') || b.name.endsWith('ToeBase'))continue;
       record(b,'rotation',b.quaternion.toArray());
     }
   }
@@ -307,7 +352,7 @@ for(const {name,seconds,pose} of choreography) {
         const i=frame*width,j=i+width;
         if(path==='rotation')nodes[node].quaternion.fromArray(values,i).slerp(next.fromArray(values,j),u);
         else if(path==='translation')hips.position.set(...[0,1,2].map(k=>MathUtils.lerp(values[i+k],values[j+k],u)));
-        else support.setSeatWeights([0,1].map(k=>MathUtils.lerp(values[i+k],values[j+k],u)));
+        else support.setShapeWeights(shapes.map((_,k)=>MathUtils.lerp(values[i+k],values[j+k],u)));
       }
       support.update();
       const correction=.0005-support.clearance();

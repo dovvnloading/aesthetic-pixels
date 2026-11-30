@@ -6,13 +6,13 @@ import { replayInput } from '../src/qa/lab.ts';
 import { createRider } from '../src/render/rider.ts';
 import { createSurferAnimator } from '../src/render/surfer-animation.ts';
 
-export async function inspection(asset=url) {
+export async function inspection(asset=url,direction:1|-1=1) {
   const {scene:body,animations} = await new GLTFLoader().loadAsync(asset);
   const mesh=body.getObjectByName('Mesh0') as THREE.SkinnedMesh;
   mesh.castShadow=true;
   const animator=createSurferAnimator(body,animations,mesh.skeleton);
   const {rider}=createRider(animator);
-  let simulation=new SurfSimulation(),tick=-1;
+  let simulation=new SurfSimulation(direction),tick=-1;
   const mixer=new THREE.AnimationMixer(body);
   const scene=new THREE.Scene();
   scene.background=new THREE.Color('#35424a');
@@ -29,10 +29,10 @@ export async function inspection(asset=url) {
   render.setSize(720,440);
   const camera=new THREE.OrthographicCamera(-1.37,1.37,.837,-.837,.01,12);
   const views={side:[-4,.58,.15],rail:[-4,.035,.04],stern:[1.45,.43,-3.4],bow:[-1.65,1.23,2.8],above:[-.2,4,.01],below:[-1.3,-2.7,1.0]};
-  return function shot(clip:string,phase:number,angle:keyof typeof views | "LeftFoot" | "RightFoot", raw=false) {
+  return function shot(clip:string,phase:number,angle:keyof typeof views | "LeftFoot" | "RightFoot" | "hipFront" | "hipRear", raw=false) {
     if(clip==='Replay'){
-      if(tick<0 || phase<tick){simulation=new SurfSimulation();tick=0;animator.update(simulation.state);}
-      while(tick<phase){simulation.step(replayInput(tick,1),1/60);tick++;animator.update(simulation.state);}
+      if(tick<0 || phase<tick){simulation=new SurfSimulation(direction);tick=0;animator.update(simulation.state);}
+      while(tick<phase){simulation.step(replayInput(tick,direction),1/60);tick++;animator.update(simulation.state);}
     }else{
       mixer.stopAllAction();
       const animation=animations.find(a=>a.name===clip)!;
@@ -46,7 +46,13 @@ export async function inspection(asset=url) {
     if(angle==='stern')center=.24;
     camera.up.set(0,1,0);
     const close=angle==='LeftFoot'||angle==='RightFoot';
-    if(close){
+    const hipView=angle==='hipFront'||angle==='hipRear';
+    if(hipView){
+      rider.updateMatrixWorld(true);
+      const pelvis=mesh.skeleton.getBoneByName('Hips')!.getWorldPosition(new THREE.Vector3());
+      camera.position.copy(pelvis).add(new THREE.Vector3(...(angle==='hipFront'?views.bow:views.stern)));
+      camera.lookAt(pelvis);
+    }else if(close){
       rider.updateMatrixWorld(true);
       const ankle=mesh.skeleton.getBoneByName(angle)!.getWorldPosition(new THREE.Vector3());
       const toe=mesh.skeleton.getBoneByName(angle.replace('Foot','ToeBase'))!.getWorldPosition(new THREE.Vector3());
@@ -58,7 +64,7 @@ export async function inspection(asset=url) {
       if(angle==='above')camera.up.set(1,0,0);
       camera.lookAt(0,center,0);
     }
-    camera.zoom=close?3.9:clip==='Replay'?.83:1;camera.updateProjectionMatrix();
+    camera.zoom=hipView?2.7:close?3.9:clip==='Replay'?.83:1;camera.updateProjectionMatrix();
     render.render(scene,camera);
     return raw?render.domElement:render.domElement.toDataURL('image/png').split(',')[1];
   }
