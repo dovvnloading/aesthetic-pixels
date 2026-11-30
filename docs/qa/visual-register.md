@@ -15,6 +15,8 @@ The release starts with the rider standing on the board. The first pair of flags
 
 The normal-speed clip shows the actual title button, a pass through the first pair, a left turn that misses the second, and a right turn to make the third. The clip uses the gameplay camera and records one frame per 1/30 s. [Play the keyboard run](plover-point/endless-surf.mp4)
 
+The fast-carve comparison follows the same steering inputs and gameplay camera before and after the posture change. At 8.47 m/s the previous pose extended the rib cage 16.8° backward relative to the pelvis. The revised pose has 5.7° of forward flexion. A rig test samples repeated steering reversals on both breaks and checks pelvic tilt, spinal flexion and each planted ankle. [Compare the turn at normal speed](plover-point/fast-carve-posture.mp4)
+
 The offline browser suite exercises mouse and keyboard input, emulated touch in both orientations and a simulated standard gamepad. It checks the actual interface, pointer cancellation, focus loss, Drift takeover, pause, settings persistence and PNG photo export. Physical touch and controller hardware were outside this pass. [Desktop gameplay](plover-point/endless.jpg) · [Portrait gameplay](plover-point/endless-portrait.jpg) · [Title screen](plover-point/endless-shore.jpg)
 
 ## Earlier finite-break studies

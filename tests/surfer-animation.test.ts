@@ -4,6 +4,42 @@ import { contactRig as rig } from '../scripts/rider-contact.mjs';
 import * as THREE from 'three';
 import { SurfSimulation, PADDLE_CYCLE_SECONDS, PADDLE_OUT_SECONDS } from '../src/sim/surf.ts';
 import {replayInput} from '../src/qa/replay-input.ts';
+import {EndlessRun} from '../src/sim/endless.ts';
+
+test('fast reversals keep the ribs stacked over the pelvis and both feet planted',async()=>{
+  const {animator,mesh,rider}=await rig(),sk=mesh.skeleton;
+  const segment=(name:string)=>{
+    const bone=sk.getBoneByName(name)!;
+    const bindInverse=new THREE.Quaternion().setFromRotationMatrix(sk.boneInverses[sk.bones.indexOf(bone)]);
+    return ()=>bone.getWorldQuaternion(new THREE.Quaternion()).multiply(bindInverse);
+  };
+  const pelvis=segment('Hips'),ribs=segment('Spine01');
+  const feet=()=>['LeftFoot','RightFoot'].map(name=>sk.getBoneByName(name)!.getWorldPosition(new THREE.Vector3()));
+  for(const direction of [1,-1] as const){
+    const run=new EndlessRun(direction);
+    let fastFrames=0;
+    for(let i=0;i<3600;i++){
+      run.step({steer:[0,-1,1,0,.6,-.75,1,-1][Math.floor(i/80)%8]});
+      if(i%3)continue;
+      const s=run.state;
+      rider.position.set(s.x,s.y,s.z);rider.rotation.set(-s.pitch,s.yaw,s.bank,'YXZ');
+      animator.update(s);
+      const hipFrame=pelvis();
+      const forward=new THREE.Vector3(0,0,1).applyQuaternion(hipFrame);
+      const up=new THREE.Vector3(0,1,0).applyQuaternion(hipFrame);
+      const tilt=THREE.MathUtils.radToDeg(Math.atan2(-forward.y,up.y));
+      assert.ok(tilt>=-3 && tilt<=16,'pelvis pitch '+tilt);
+      const axis=new THREE.Vector3(0,1,0).applyQuaternion(ribs()).applyQuaternion(hipFrame.invert());
+      const bend=THREE.MathUtils.radToDeg(Math.atan2(axis.z,axis.y));
+      assert.ok(bend>=5 && bend<=20,'sagittal bend '+bend);
+      const planted=feet();
+      animator.update({...s,hipBalance:0,shoulderBalance:0,armBalance:0});
+      for(const [j,foot] of feet().entries())assert.ok(foot.distanceTo(planted[j])<.001,'lost foot contact');
+      if(s.waterSpeed>8)fastFrames++;
+    }
+    assert.ok(fastFrames>50);
+  }
+});
 
 test('the pop-up releases one hand before the other and arrives continuously in trim', async()=>{
   const {scene,mesh,animations}=await rig(),mixer=new THREE.AnimationMixer(scene);

@@ -125,6 +125,10 @@ export function createSurferBalance(body:Object3D,skeleton:Skeleton){
     };
   });
   const neutralPelvis=skeleton.boneInverses[skeleton.bones.indexOf(hips)].clone().invert();
+  const pelvisRestInverse=new Quaternion().setFromRotationMatrix(neutralPelvis).invert();
+  const chestRestInverse=new Quaternion().setFromRotationMatrix(skeleton.boneInverses[skeleton.bones.indexOf(chest)]);
+  const pelvisFrame=new Quaternion(),ribFrame=new Quaternion(),ribUp=new Vector3(),hingeAxis=new Vector3();
+  const gravityUp=new Vector3(),localUp=new Vector3(),pelvisForward=new Vector3();
   const localDown=new Vector3(0,-1,0).applyQuaternion(new Quaternion().setFromRotationMatrix(neutralPelvis).invert());
   const loadedLegs=['Left','Right'].map(side=>[bone(side+'UpLeg'),bone(side+'Leg')]);
   const down=new Vector3(),femur=new Vector3(),socket=new Vector3(),currentPelvis=new Quaternion();
@@ -163,16 +167,43 @@ export function createSurferBalance(body:Object3D,skeleton:Skeleton){
     const hip=s.hipBalance*upright*(1-.58*standing*smooth(flex,.07,.36));
     const ribs=s.shoulderBalance*upright,hand=s.armBalance*upright;
     const difference=ribs-hand;
+    const riding=s.mode==='ride'?(s.endless?1:smooth(s.modeTime,0,.35)):0;
     hips.position.x+=hip*(.021+.176*standing);
-    hips.position.y-=standing*.026*Math.abs(hip);
+    hips.position.y-=standing*(.026+.042*riding)*Math.abs(hip);
     const roll=(b:Bone,angle:number)=>turnWorld(b,rotation.setFromAxisAngle(long,angle));
-    roll(hips,-hip*(.012+.24*standing));
+    roll(hips,-hip*(.012+.24*standing+.43*riding));
+    if(riding>0){
+      // A banked deck pitches a sideways stance nose-down. Keep the belt line
+      // closer to level and let the planted legs absorb the remaining angle.
+      const cp=Math.cos(s.pitch);
+      gravityUp.set(cp*Math.sin(s.bank),cp*Math.cos(s.bank),Math.sin(s.pitch)).applyQuaternion(frame);
+      hips.getWorldQuaternion(pelvisFrame).multiply(pelvisRestInverse);
+      hingeAxis.copy(xAxis).applyQuaternion(pelvisFrame);
+      pelvisForward.set(0,0,1).applyQuaternion(pelvisFrame);
+      localUp.set(0,1,0).applyQuaternion(pelvisFrame);
+      const tilt=Math.atan2(-pelvisForward.dot(gravityUp),localUp.dot(gravityUp));
+      const supportedTilt=.11+.16*Math.tanh((tilt-.11)/.16);
+      turnWorld(hips,rotation.setFromAxisAngle(hingeAxis,(supportedTilt-tilt)*riding));
+    }
     roll(lumbar,-ribs*(.40-.13*standing));
     roll(chest,-ribs*.38);
     roll(neck,-ribs*.13);
     // Shift onto the loaded foot as the nose drops. The seated pelvis remains
     // borne by its fitted contact patch and the gaze rides above the shoulders.
     turnWorld(chest,rotation.setFromAxisAngle(across,.18*s.pitch*upright));
+    if(riding>0){
+      // The stance turns across the stringer. Measure flexion around the rider's
+      // own left-right axis so rail counterbalance cannot fold the lower back.
+      hips.getWorldQuaternion(pelvisFrame).multiply(pelvisRestInverse);
+      chest.getWorldQuaternion(ribFrame).multiply(chestRestInverse);
+      hingeAxis.copy(xAxis).applyQuaternion(pelvisFrame);
+      ribUp.set(0,1,0).applyQuaternion(ribFrame).applyQuaternion(pelvisFrame.invert());
+      const flexion=Math.atan2(ribUp.z,ribUp.y);
+      const ridingFlexion=.22+.12*Math.tanh((flexion-.22)/.12);
+      const correction=(ridingFlexion-flexion)*riding;
+      turnWorld(lumbar,rotation.setFromAxisAngle(hingeAxis,.60*correction));
+      turnWorld(chest,rotation.setFromAxisAngle(hingeAxis,.40*correction));
+    }
     for(const {sign,clavicle,leg,arm,hand:wrist} of limbs){
       leg.goal.copy(leg.anchor);leg.solve(0);
       const height=body.worldToLocal(p.copy(arm.anchor)).y;
