@@ -175,3 +175,63 @@ A fresh checkout builds and runs; the core experience unmistakably resembles sur
 No feature count, speculative description, private preview or claim of maximal effort substitutes for these conditions.
 
 **Immediate next implementation task:** Stage 0, then the single-break surf lab. No further feature breadth until the surf feel and a genuinely beautiful vertical slice pass their gates.
+
+## 11. Production quality contract — art and gameplay before breadth
+
+The target is a premium, visually distinctive, immediately recognizable surfing experience. High-end presentation is an aspiration, not a certification or a substitute for review. The previous reconstruction is not an approved style reference. Begin with a genuinely new visual direction and retain only demonstrably useful behavior.
+
+### A. Establish the visual target before building more content
+
+Create three original art-direction studies of the **same** surf break and camera composition:
+- **Aerial coastal diorama:** luminous turquoise over visible reef structure, sculpted wave faces, tightly controlled pixel clusters, detailed low-poly silhouettes.
+- **Painterly Pacific dusk:** warm oblique light, violet-blue troughs, peach highlights, long shadows, cohesive color scripting and restrained atmospheric haze.
+- **Moonlit glass:** near-black deep ocean, silver wave lips, cool reflected light and readable shore silhouettes without excessive neon or bloom.
+
+For each study, specify the camera projection, internal render resolution, world meters per pixel at the focal plane, wave height relative to the rider, shadow direction, highlight/foam treatment and palette. Select one consistent art language, then adapt it to lighting variations; do not combine three incompatible visual styles. Distinguish reference art from actual gameplay captures. The approved in-engine vertical slice must reproduce the intended visual language without depending on composited mockups.
+
+Composition requirements: keep the rider in the middle third of the screen under normal play, maintain useful space ahead along the wave, separate the foam band from the board silhouette, and let major shore forms frame rather than crowd the ride. Make depth readable through wave form, bathymetry, occlusion and lighting, not random texture density. Test low internal resolutions at 1x and enlarged nearest-neighbor scale. Compare captures with effects off to confirm that underlying shapes and colors already work.
+
+### B. Design surfing around the moving wave, not an endless runner
+
+Create a canonical right-hand point break and mirrored left-hand break with an authored bathymetry profile. The initial test level has one reliably catchable shoulder, a visible breaking pocket, enough unbroken face for several linked turns, and a calm paddle-out channel.
+
+Implement explicit wave-relative coordinates: along-crest distance, signed cross-face position and crest phase. Query surface height, gradient, local water motion and break state from shared simulation/rendering parameters. Steering and carving must change the player's path relative to the advancing crest. Remaining on the face must require appropriate speed and positioning; leaving the face must produce recognizable loss of ride energy. Keep assisted catching and trimming available without changing the visual meaning of surfing.
+
+Required recorded demonstrations:
+1. From floating, paddle into a swell, visibly accelerate with it, pop up, and settle into trim.
+2. Traverse an unbroken face laterally while the crest itself moves shoreward.
+3. Drop toward the trough, bank through a bottom turn, climb the face and redirect down the line.
+4. Approach the closing section, deliberately kick out, and resume paddling.
+5. Lose the wave or enter whitewater and recover gently without a punishment screen.
+6. Repeat on a mirrored break and with touch controls.
+
+Use a world-space debug view and a wave-relative trajectory plot to diagnose each demonstration. A successful recorded sequence must show that the board banks into the turn, the surfer's pose reacts, the rail contact produces localized spray, and wave geometry and board motion remain synchronized. Holding a direction or boost key must not create indefinite powered travel across flat water. All six demonstrations are release gates, not claims to make before execution.
+
+### C. Review scorecard
+
+Grade each dimension from 0 (absent/broken), 1 (prototype), 2 (functional but visibly unfinished), 3 (coherent and polished), to 4 (exceptional within the chosen art direction). Record an evidence link and a concrete rationale per grade. Self-review is useful for defect discovery but is not equivalent to independent approval.
+
+| Dimension | Evidence required |
+|---|---|
+| Ocean form and depth | Still images and moving footage show distinct swell, face, crest, trough, breaking section and convincing shallow/deep transitions. |
+| Foam, spray and lighting | Matched captures show coherent world-space motion, localized interaction, controlled highlights and no distracting temporal artifacts. |
+| Surfer and board | Close-up and normal-play footage show a recognizable human silhouette, purposeful animation, readable board orientation and credible contact. |
+| Surf feel | Complete recorded ride, input trace and wave-relative trajectory demonstrate the six behaviors in section 11B. |
+| Composition and palette | Same seed and framing across lighting states, desktop and mobile; deliberate value separation and consistent pixel treatment. |
+| Procedural scenery | Matched captures across multiple seeds and boundaries; distinct shoreline silhouettes, natural clustering, no visible seams. |
+| UX and cozy atmosphere | First-session walkthrough, HUD-off view, audio/comfort options and touch/keyboard navigation checks. |
+| Runtime stability | Fresh remote checkout, passing automated checks, browser logs, performance captures and endurance results. |
+
+The vertical slice cannot advance until the first five dimensions individually reach at least 3 in documented review, all six surf behaviors are demonstrated in the relevant build, and no critical or major defect remains. The full release additionally requires every dimension to reach at least 3 and every mandatory matrix entry to be tested or explicitly recorded as an agreed limitation. These thresholds are planning targets; do not fabricate scores or claim that they have been reached. A high average cannot hide a failed category.
+
+### D. Iteration and evidence protocol
+
+Every visual pass follows this loop: capture the current build → identify specific defects → prioritize the highest-impact three → implement focused changes → run tests → recapture identical views and inspect motion → document remaining issues → commit and verify remotely. Repeat only while there is demonstrable progress and a deliverable workspace. Prefer a few excellent improvements over dozens of superficial additions. Do not spend lengthy sessions generating unreviewed features or repeatedly checking a broken preview service.
+
+Create `docs/qa/visual-register.md` at Stage 0 with columns for defect ID, severity, screenshot or clip, seed/tick, commit, reproduction, expected result, implementation change and verification. Store representative approved images and small clips in the repository or stable linked artifacts, with provenance. Use deterministic capture controls for seed, tick, camera and lighting. Keep QA evidence linked to the source revision rather than a mutable preview URL.
+
+Stage 0 must also establish a reproducible local command set for install, development, test, production build and screenshot capture; add CI; verify the first implementation commit on the remote; and record the actual available browser and GPU testing capabilities. If live rendering cannot be inspected, stop at a source-verified implementation milestone and disclose the missing visual gate rather than labeling it polished.
+
+### E. Scope control and delivery checkpoint
+
+The next implementation is a single beautiful, playable break — not another broad feature-list prototype. No additional regions, collectibles, cosmetics or expansive settings until the surfing and visual gates are met. Keep the current prototype intact until a reviewable replacement exists. Work in a branch, with the first source commit and remote verification at scaffolding, followed by small verified milestones. Every handoff identifies the current remote SHA and distinguishes implemented, tested, visually reviewed and pending work. No unsupported completion claims.
