@@ -2,6 +2,24 @@
 
 **Status:** specification, not a finished game. **Source of truth:** this repository. **Priority:** real surfing, extraordinary visual identity, endless calm exploration, reliable delivery. The current Canvas 2D reconstruction is a disposable reference, not the production rendering architecture.
 
+## Binding execution order — supersedes conflicting milestone descriptions below
+
+This revision makes the production plan a **surf-first, art-gated rebuild**, not a feature expansion of the reconstructed Canvas prototype. The prototype remains in git history. No implementation or deployment is authorized by this documentation change alone.
+
+| Gate | Deliverable | Proof before proceeding |
+| --- | --- | --- |
+| G0: repository | Reproducible TypeScript/Vite scaffold, locked dependencies, CI, documented run/test/capture commands | Remote branch and exact commit verified before substantial development; clean remote checkout builds |
+| G1: surf and art laboratory | One authored reef break, actual moving wave face, readable 3D rider/board; three competing in-engine style studies at the same daylight seed and camera | Actual screenshots and full-motion clips; compare camera, pixel density and palette; choose one cohesive direction; demonstrate board contact and initial catch |
+| G2: polished vertical slice | Genuine paddle/catch/pop-up/trim/carve/kick-out/recovery, final daylight art, convincing foam and camera | Recorded complete rides in both directions, touch/keyboard play, matched before/after captures, deterministic tests; every core scorecard category ≥3/4; no major defects |
+| G3: endless world | Seeded terrain/bathymetry, coherent break types, bounded streaming | Repeatable generation, continuous region transitions, diverse actual captures and endurance tests |
+| G4: atmosphere and release | Independently art-directed dusk/night, ambience, minimal UI, photo mode and accessibility | Full visual matrix, real device/browser evidence, performance metrics, CI, verified remote source and handoff |
+
+G1–G2 are the next implementation scope; no journals, cosmetics, extra biomes, feature sprawl or release claims before the slice passes review. Daylight is the art baseline; sunset and night are later adaptations, not competing production styles. All earlier scorecards and QA details remain supporting requirements; this table resolves any overlap in sequence or terminology.
+
+**Hard rejection criteria:** the board travels indefinitely on flat water under a boost key; the surfer is a blob or static icon; the wave is a scrolling texture rather than a moving face; foam does not follow the breaking crest; terrain repeats simple shapes; pixel scale flickers; the camera obscures the rider's line; screenshots are mockups rather than actual gameplay; source is missing from the remote; or visual claims lack reviewed evidence.
+
+**Time and delivery discipline:** work in short, measurable iterations. Every implementation iteration must leave a remotely verified commit or a documented blocker, and report concrete changes and evidence rather than elapsed effort. If a preview or test tool fails, record the failure and use an available alternative; do not repeatedly run a nonfunctional check or claim a passed gate. Never use an ephemeral deployment as the only copy of source. Do not claim completion until the agreed acceptance evidence is available.
+
 ## 0. Reboot mandate — prove the experience before building the world
 
 The existing prototype is a reference only, not a visual or gameplay baseline. A complete feature checklist cannot compensate for unattractive water, an unreadable surfer, or a ride that behaves like a boat. The next build must earn its scope through a playable, screenshot-reviewed vertical slice. Aim for exceptional commercial-game art direction without claiming AAA production quality or using feature count as evidence.
