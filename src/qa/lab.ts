@@ -4,6 +4,7 @@ import { SurfSimulation } from '../sim/surf.ts';
 interface LabCallbacks {
   begin: (direction: 1 | -1) => SurfSimulation;
   complete: () => void;
+  audioTrack: () => MediaStreamTrack | undefined;
 }
 
 interface Recording {
@@ -152,7 +153,10 @@ export class SurfLab {
         throw new Error('Canvas recording is unavailable in this browser.');
       }
       stream = this.canvas.captureStream(24);
-      const mimeType = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+      const audio = this.callbacks.audioTrack();
+      if (audio) stream.addTrack(audio);
+      const codecs = audio ? ['vp9,opus','vp8,opus'] : ['vp9','vp8'];
+      const mimeType = [...codecs.map(codec => 'video/webm;codecs=' + codec), 'video/webm']
         .find(type => MediaRecorder.isTypeSupported(type));
       const recorder = mimeType
         ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3_500_000 })

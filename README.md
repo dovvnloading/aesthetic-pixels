@@ -13,7 +13,7 @@ npm ci
 npm run build
 ```
 
-Open **dist/index.html** in a WebGL2-capable browser. The game, paintings, fonts, and synthesized audio work offline. Each successful branch build also provides the downloadable **Aftertide-Plover-Point** artifact in GitHub Actions.
+Open **dist/index.html** in a WebGL2-capable browser. The 3D surfer, coastal paintings, soundtrack and water sounds are embedded and play offline. Each successful branch build also provides the downloadable **Aftertide-Plover-Point** artifact in GitHub Actions.
 
 | Input | Action |
 | --- | --- |
@@ -51,4 +51,4 @@ Use `?play=1` to start in the lineup, `?drift=1` for automatic surfing, or `?lab
 - [Deterministic surf traces](docs/qa/ride-trace.json)
 - [AGPL-3.0 license](LICENSE)
 
-The world combines a perspective water mesh and a deformable painted surfer with a coastal panorama. The board simulation and the water shaders share the same analytic reef. Three.js is MIT licensed. DM Sans and Instrument Serif are distributed under the SIL Open Font License.
+The rider uses a textured Meshy skeleton. Her seated, paddle and carving poses follow the moving longboard. The coastal paintings and foam textures were made with GPT Image. The sound button plays the Suno Studio instrumental and ElevenLabs water effects. The board simulation and the water shaders share the same analytic reef. Three.js is MIT licensed. DM Sans and Instrument Serif are distributed under the SIL Open Font License.

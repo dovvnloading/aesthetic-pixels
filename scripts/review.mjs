@@ -45,7 +45,7 @@ try {
   await page.locator('[data-light=dusk]').click();
   await page.keyboard.press('Escape');
   await page.locator('#sound').click();
-  assert.equal(await page.locator('#sound').getAttribute('aria-pressed'),'true');
+  await page.locator('#sound[aria-pressed=true]').waitFor();
   await page.locator('#start').click();
   await page.keyboard.down('Space');await waitForState(page,'Riding the shoulder');await page.keyboard.up('Space');
   await page.keyboard.down('a');await page.waitForTimeout(450);await page.keyboard.up('a');
@@ -69,6 +69,13 @@ try {
   assert.equal(await page.locator('#light-label').innerText(),'Golden hour');
   await page.locator('#watch').click();await waitForState(page,'Riding the shoulder');
   assert.equal(await page.locator('#drift').getAttribute('aria-pressed'),'true');
+  async function captureLeftLineup(p, name) {
+    await p.locator('#settings').click();
+    await p.locator('[data-direction="-1"]').click();
+    await open(p,'?tick=0&light=day');
+    await shot(p,name);
+  }
+  await captureLeftLineup(page,'left-lineup');
   await desktop.close();
 
   const mobile=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1,offline:true});
@@ -83,11 +90,14 @@ try {
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await phone.locator('#touch-exit').tap();
   await waitForState(phone,'In the lineup');
+  await captureLeftLineup(phone,'portrait-left-lineup');
   await mobile.close();
 
   if(process.argv.includes('--record')) {
     const lab=await browser.newPage({viewport:{width:1280,height:720}});
     watch(lab);await open(lab,'?lab=1');
+    await lab.locator('#sound').click();
+    await lab.locator('#sound[aria-pressed=true]').waitFor();
     for(const direction of ['right','left']) {
       await lab.getByRole('button',{name:'Record '+direction+' wave',exact:true}).click();
       const link=lab.getByRole('link',{name:'Download ride recording',exact:true});

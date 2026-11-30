@@ -17,14 +17,16 @@ The screenshots and recordings below come from the running WebGL game. The sourc
 
 | Observation | Change | Check |
 | --- | --- | --- |
-| The seated illustration ended at the shorts and read as a missing lower body. | Replaced the entire idle and recovery pose. One leg extends along the deck, the other knee bends, and both feet are visible. The seated projection keeps enough width to read the limbs. | Fixed tick 0 at 1440 × 900 and 390 × 844. Recovery at the end of both recordings. |
+| The seated illustration ended at the shorts and read as a missing lower body. | Replaced the illustrated rider with a full-body skinned model. The far leg extends along the deck. The near knee bends so both feet read against the board in either break direction. | Fixed tick 0 at 1440 × 900 and 390 × 844. Recovery at the end of both recordings. |
 | A portrait control hint covered the seated rider and the menu extended beyond the edge. | Moved the hint below the board and session state above it. Condensed the lighting control during play. | Inspected portrait lineup capture with touch controls visible. |
 | Texture projection produced stretched vertical marks on steep faces. | Limited projected refraction and added world-space painted surface detail. The lip geometry follows the reef's changing crest. | Compared the initial and revised daylight ride, then reviewed the moving sequence. |
-| The board covered parts of the standing rider's feet. | Changed the rider mesh to follow longitudinal wave samples while preserving the artwork's vertical order. | Inspected both planted feet during mid-ride. |
+| The board covered parts of the standing rider's feet. | The board follows the simulated heading, pitch and bank. The leg rig places each foot on the deck through the standing and carving poses. | Inspected both planted feet during mid-ride. |
 
 ## Executed checks
 
 - The 60 Hz simulation tests cover catch timing, paddle power, rail turns, recovery, mirrored directions, framerate independence and the next wave set. The full suite also exercises preferences and prototype preservation.
+- The exported character regression test checks both thighs, calves, feet and toes for nonzero skin weights in the shipped GLB.
+- Both gameplay recordings include the stereo game mix with the Studio score and reactive water effects.
 - Both deterministic recorded routes contain a catch, a pop-up, two steering reversals, a kick-out, recovery and a return to the lineup. The recorded scripts each completed one ride. The corresponding simulation trace measured 27.59 m down the line.
 - Playwright opened the self-contained production HTML directly from disk with networking disabled. The desktop path exercised actual keyboard controls, audio activation, lighting and settings persistence, pause, photo export and Drift.
 - Chromium's touch emulation at 390 × 844 exercised the hold-to-paddle button, a catch, and a tap-to-exit. Hardware touch devices, Safari, Firefox and physical gamepads still require separate testing.

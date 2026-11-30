@@ -3,6 +3,7 @@ import type { SurfState } from '../sim/surf.ts';
 import { createWhitewater } from './whitewater.ts';
 import { createWater } from './water.ts';
 import { createRider } from './rider.ts';
+import type { loadSurfer } from './surfer.ts';
 import { createSpray } from './spray.ts';
 import { createGulls } from './wildlife.ts';
 import type { LightMode, StudyMode, Paintings } from './paint.ts';
@@ -25,6 +26,8 @@ export class CoastalRenderer {
   private lip:ReturnType<typeof createWhitewater>;
   private sea:ReturnType<typeof createWater>;
   private actor:ReturnType<typeof createRider>;
+  private sky=new THREE.HemisphereLight(0xfff4de,0x88bbb1,1.65);
+  private sun=new THREE.DirectionalLight(0xffedd1,2.05);
   private spray=createSpray();
   private gulls=createGulls();
   private light:LightMode='day';
@@ -37,11 +40,19 @@ export class CoastalRenderer {
   private lastState?:SurfState; private options:RenderOptions={};
   private colors={foam:new THREE.Vector3(),glass:new THREE.Vector3(),tint:new THREE.Vector3()};
   private previousNight=0;
-  constructor(private canvas:HTMLCanvasElement,private art:Paintings) {
+  constructor(private canvas:HTMLCanvasElement,private art:Paintings,surfer:Awaited<ReturnType<typeof loadSurfer>>) {
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
     this.renderer.setClearColor(0x598f9a);
-    this.lip=createWhitewater(art);this.sea=createWater(art);this.actor=createRider(art);
-    this.scene.add(this.sea.backdrop,this.sea.water,...this.lip.sheets,...this.gulls.birds,this.actor.reflection,this.actor.rider,this.spray.points);
+    this.lip=createWhitewater(art);this.sea=createWater(art);this.actor=createRider(surfer);
+    this.sun.castShadow=true;
+    this.sun.shadow.mapSize.set(512,512);
+    Object.assign(this.sun.shadow.camera,{left:-2.3,right:2.3,top:2.3,bottom:-2.3,near:.1,far:18});
+    this.sun.shadow.camera.updateProjectionMatrix();
+    this.sun.shadow.normalBias=.009;
+    this.renderer.shadowMap.enabled=true;
+    this.renderer.shadowMap.type=THREE.PCFShadowMap;
+    this.scene.add(this.sun.target);
+    this.scene.add(this.sea.backdrop,this.sea.water,...this.lip.sheets,...this.gulls.birds,this.sky,this.sun,this.actor.rider,this.spray.points);
     this.setLight('day');this.resize();
   }
   resize() {
@@ -70,8 +81,8 @@ export class CoastalRenderer {
     const advance=reset?1:smooth(2.8,delta>0?dt:0);
     const u=this.sea.uniforms;
     const portrait=this.width/this.height<.86;
-    const distance=portrait?23:20.5;
-    const azimuth=-.76*s.breakDirection;
+    const distance=portrait?17.9:15.4;
+    const azimuth=-1.10*s.breakDirection;
     const anchor=options.intro?(portrait?.44:.60):.5;
     const left=(anchor-.5)*distance*2*tangent*this.camera.aspect;
     const lead=options.reducedMotion?0:Math.min(s.vx*.14,.6);
@@ -79,7 +90,7 @@ export class CoastalRenderer {
     const targetZ=s.z+left*Math.sin(azimuth);
     this.anchor.x+=(targetX-this.anchor.x)*advance;
     this.anchor.y+=(targetZ-this.anchor.y)*advance;
-    const y=4.05+(this.angle-38)*.075+(options.reducedMotion?0:s.y*.27);
+    const y=3.04+(this.angle-38)*.064+(options.reducedMotion?0:s.y*.46);
     this.focalHeight+=(y-this.focalHeight)*advance;
     this.desired.set(this.anchor.x+Math.sin(azimuth)*distance,this.focalHeight,this.anchor.y+Math.cos(azimuth)*distance);
     this.lookAt.set(this.anchor.x,this.focalHeight,this.anchor.y);
@@ -104,7 +115,11 @@ export class CoastalRenderer {
     const blend=reset?1:smooth(5,dt);
     u.lightMix.value=Math.min(1,u.lightMix.value+(reset?1:dt*1.7));
     u.foamColor.value.lerp(this.colors.foam,blend);u.glassColor.value.lerp(this.colors.glass,blend);
-    this.actor.uniforms.tint.value.lerp(this.colors.tint,blend);
+    this.sky.color.setRGB(this.colors.tint.x,this.colors.tint.y,this.colors.tint.z);
+    this.sun.color.copy(this.sky.color);
+    this.sun.intensity=this.light==='moon'?.9:2.05;
+    this.sun.target.position.set(s.x,s.y,s.z);
+    this.sun.position.set(s.x-5,s.y+9,s.z+3);
     this.actor.update(s);this.spray.update(s,delta,this.canvas.height);
     this.spray.color.value.copy(u.foamColor.value);
     this.previousNight+=((this.light==='moon'?1:0)-this.previousNight)*blend;

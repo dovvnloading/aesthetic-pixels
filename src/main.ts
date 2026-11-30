@@ -3,6 +3,7 @@ import '@fontsource/instrument-serif/latin-400-italic.css';
 import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-500.css';
 import '@fontsource/dm-sans/latin-600.css';
+import { loadSurfer } from './render/surfer.ts';
 import { art, loadPaintings } from './render/paint.ts';
 import { crestCountdown, drawForecast } from './swell-report.ts';
 import '../style.css';
@@ -30,7 +31,10 @@ async function boot(){
  const params=new URLSearchParams(location.search),lab=params.get('lab')==='1';
  const canvas=el<HTMLCanvasElement>('sea'),audio=new OceanAudio();
  let renderer:CoastalRenderer;
- try{renderer=new CoastalRenderer(canvas,await loadPaintings())}catch(error){
+ try{
+  const [paintings,surfer] = await Promise.all([loadPaintings(),loadSurfer()]);
+  renderer=new CoastalRenderer(canvas,paintings,surfer);
+ }catch(error){
   console.error('The coastal renderer could not start.',error);
   el('gpu-fallback').hidden=false;el('intro').hidden=true;
   document.querySelectorAll<HTMLElement>('.hud').forEach(node=>node.hidden=true);
@@ -335,6 +339,7 @@ async function boot(){
  window.addEventListener('pointerdown',restoreAudio,{once:true});
  window.addEventListener('keydown',restoreAudio,{once:true});
  if(lab)surfLab=new SurfLab(canvas,{
+  audioTrack:()=>audio.recordingTrack(),
   begin:direction=>{
    if(photo)leavePhoto();
    document.body.classList.remove('is-capture');closeDialog();

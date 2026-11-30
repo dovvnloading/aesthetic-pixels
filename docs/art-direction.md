@@ -1,19 +1,17 @@
 # Plover Point art direction
 
-The camera looks across the moving face toward the headland. The stable lighthouse gives riders a reference as they move. Water geometry, rider contact, the rolling lip and the rail wash follow the reef simulation. The whitewater material uses a painted surface texture and a periodic cellular noise texture. Distant gulls, spray and the night beacon animate separately.
+The camera looks across the moving face toward the headland. The stable lighthouse gives riders a reference as they move. Water geometry, rider contact, the rolling lip and the rail wash follow the reef simulation. The whitewater material uses a painted surface texture and a grayscale foam breakup mask. Distant gulls, spray and the night beacon animate separately.
 
 | Asset | Local file |
 | --- | --- |
 | Daylight coastline | [day.webp](../src/art/day.webp) |
 | Sunset coastline | [dusk.webp](../src/art/dusk.webp) |
 | Moonlight coastline | [moon.webp](../src/art/moon.webp) |
-| Seated surfer, full body | [lineup.webp](../src/art/lineup.webp) |
-| Paddling surfer | [paddle.webp](../src/art/paddle.webp) |
-| Carving surfer | [carve.webp](../src/art/carve.webp) |
+| Rigged surfer | [Game GLB](../src/art/plover-surfer.glb) · [Meshy FBX master](../art-source/meshy/plover-surfer.fbx) · [GPT Image reference](../art-source/meshy/plover-surfer-reference.png) |
 | Painted foam | [sea-lace.webp](../src/art/sea-lace.webp) |
-| Procedural noise and foam erosion | [spindrift.png](../src/art/spindrift.png) |
+| Foam breakup mask | [foam-breakup.webp](../src/art/foam-breakup.webp) |
 
-The coastal paintings, foam and surfer artwork were generated with the built-in image generation tool. The following prompts record their provenance. The lineup uses the separate seated painting. Only the prone and standing cells from the pose sheet are shipped.
+The coastal paintings, foam and surfer artwork were generated with the built-in image generation tool. The following prompts record their provenance. The historical pose paintings below established the character design. The runtime uses the rigged GLB for every pose.
 
 ## Daylight
 
@@ -36,3 +34,33 @@ Use case: precise-object-edit. The supplied image is a visual reference for the 
 ## Surface detail
 
 Use case: stylized-concept. Asset type: seamless tileable square MATERIAL TEXTURE for real time water in an illustrated Pacific surfing video game. The camera points straight down at a 5 metre square patch of beautifully clear sunlit marine teal water, filled completely edge to edge. Beautiful Japanese animation background painting in gouache. Irregular, interconnected, elongated cells of delicate white and pale pistachio sea foam lace with large turquoise openings and fine tapering filaments across the water. Directional movement from left to right, fluid graceful curved tendrils with occasional denser patches of broken white bubbles that look naturally woven through the surface. Intricate enough for closeup. Flat overhead texture, no horizon, no perspective, no shadows of objects, no beach, no rocks, no land, no sky, no fish, no sun, no figures, no type. Universal texture material, no single giant breaking wave or central subject, no gradients from top to bottom. Mainly solid jewel turquoise water with approximately 25 percent of the texture showing creamy-white foamy lace and brushstrokes. Honed hand-painted traditional cel animation look with layered translucency and restrained warm off-white, not a photograph. Square 1:1 tile.
+
+## Asset production
+
+Use GPT Image for paintings and texture artwork. For character meshes, generate a full-body reference in GPT Image and upload it to Meshy Image to 3D. Generate sound effects and voice in ElevenLabs through Chrome. Compose music in Suno Studio, commit the take to the timeline, and export the full song.
+
+### Surfer
+
+Meshy generated and textured the surfer from the reference. The game model uses the 10,296-face quad remesh, humanoid rig and embedded PBR materials. The FBX master retains the 2K textures. The runtime GLB uses compressed textures and a 28-joint skin. The game solves the seated and planted leg poses against the exported bone lengths.
+
+GPT Image reference prompt
+
+> Use case: stylized-concept. Meshy image-to-3D input reference. Make one polished full-body single character reference, matching the adult woman surfer in the input picture. Change her to an upright neutral symmetrical A-pose, facing directly forward. Show the entire head, dark hair loosely tied in a compact bun, rust-red long-sleeved rashguard with sleeves pushed up, dark teal surf shorts, sun-tanned bare arms and lower legs, and two complete bare feet. Feet separated hip-width. Arms separated from the torso at 35 degrees, fingers relaxed. Natural adult proportions, strong legs, relaxed facial expression, refined stylized three-dimensional animated-film character sculpt, subtle hand-painted material color, diffuse studio lighting, clean edges and anatomical clarity. 7% padding above and below. Single full character front view on plain light warm gray. No board, no sea, no ground plane, no shadow obscuring toes, no accessories, no annotations, no text, no duplicate figures or turnaround views. This reference will be used to reconstruct and rig one game character.
+
+GPT Image foam mask prompt
+
+> Use case: stylized-concept. A seamless square grayscale ocean foam breakup mask for a cozy surfing game's water shader. Fill the entire square from edge to edge with an orthographic overhead flat scan of the cellular texture from a thin sheet of Pacific sea foam dissolving in seawater. Medium gray water, pale gray and white irregularly branching films, dark gray pools. Organic multiscale marks, a mix of broad softly marbled turbulence patches and smaller delicate rounded holes. Well-distributed middle tones, restrained contrast, seamless on both axes, no perspective, no objects, no typography, no borders and no lighting gradient. A single grayscale material texture, square.
+
+### Sound and music
+
+The Suno Studio project is **Aftertide â€” Plover Point**. Take 1 was committed to the timeline and exported using Full Song. The original stereo WAV is 48 kHz and runs 82.1 seconds. [Studio export](https://suno.com/song/8548501d-602a-4663-a8fc-b67a341479ad) Â· [WAV master](../art-source/audio/plover-point.wav)
+
+> Create an original instrumental soundtrack on the timeline for Plover Point, a cozy Pacific surfing game. About 80 seconds at 76 BPM, an understated repeating four-chord progression in D major with gentle nylon-string guitar, soft felt piano and an airy sustained pad. Small call-and-response figures, plenty of silence between notes. Even, relaxed dynamics and a natural looping turnaround. Instrumental only, no vocals, no ocean effects, no hard drums. Place the finished music on the timeline for export.
+
+ElevenLabs Sound Effects v3 produced the three water recordings in Chrome. Each WAV master is the first variation from its generation. The game loops the cove, pans alternating paddle strokes and mixes the rail wash according to board speed and bank.
+
+| WAV master | Generation prompt |
+| --- | --- |
+| [Cove surf](../art-source/audio/cove-surf.wav) | Seamless field recording at water level beside a longboard in a sheltered Pacific cove. Soft, spacious ocean wash, gentle irregular swells lifting and receding, fine bubbles and tiny ripples close to shore. Calm natural stereo ambience throughout. No music, voices, birds, or sudden loud breakers. |
+| [Paddle stroke](../art-source/audio/paddle.wav) | One relaxed surfer paddle stroke recorded at water level, a bare hand dipping into the sea and pulling a small curl of water alongside a longboard, followed by light droplets. Intimate and soft. Isolated single stroke with a short natural tail, no other waves, speech or music. |
+| [Rail wash](../art-source/audio/rail.wav) | An intimate continuous soft shhh of a surfboard rail slicing through clean green seawater and trailing fine fizzing white bubbles during a gentle carving turn. Steady natural texture, smooth loop, no crashes, no music, no wind and no voice. |

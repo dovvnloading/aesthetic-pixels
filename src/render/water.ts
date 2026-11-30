@@ -17,7 +17,7 @@ export function createWater(art: Paintings) {
   const uniforms = {
     night: {value:0}, coastA: { value: art.day }, coastB: { value: art.day }, lightMix: { value: 1 },
     frame: { value: new THREE.Vector4(1, 1, 0, 0) },
-    surfaceMap: { value: art.seaLace }, viewport: { value: new THREE.Vector2() }, foamMap: { value: art.spindrift }, time: { value: 0 }, direction: { value: 1 },
+    surfaceMap: { value: art.seaLace }, viewport: { value: new THREE.Vector2() }, foamMap: { value: art.foamBreakup }, time: { value: 0 }, direction: { value: 1 },
     foamColor: { value: new THREE.Vector3(.94, .96, .87) },
     glassColor: { value: new THREE.Vector3(.14, .65, .65) },
     strength: { value: 1 }, rider: { value: new THREE.Vector2() },
