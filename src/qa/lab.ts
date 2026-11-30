@@ -20,7 +20,7 @@ const TOTAL_TICKS = 840;
 const IDLE: SurfInput = { steer: 0, paddle: false, trim: 0, kickOut: false, assist: false };
 
 /** Same input schedule as scripts/replay.ts; only actual canvas frames are recorded. */
-function replayInput(tick: number, direction: 1 | -1): SurfInput {
+export function replayInput(tick: number, direction: 1 | -1): SurfInput {
   if (tick < 270) return { ...IDLE, paddle: true };
   if (tick >= 330 && tick < 390) return { ...IDLE, steer: -0.8 * direction };
   if (tick >= 390 && tick < 480) return { ...IDLE, steer: 0.8 * direction };

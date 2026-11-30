@@ -62,14 +62,15 @@ export function skinSupport(gltf,bytes,nodes) {
     // space. The exported morph follows the original bones, normals and UV seams.
     const deltas=new Float32Array(all.length*3),matrix=new Matrix4();
     all.forEach(({x,y,z,influences,seat},i)=>{
-      if(y<.57 || y>.98 || Math.abs(x)>.25)return;
+      const heel=y<.082 && z<.023 && (side===0?x>0:x<0);
+      if(!heel && (y<.57 || y>.98 || Math.abs(x)>.25))return;
       const m=matrix.elements;m.fill(0);
       for(const {m:bone,w} of influences)for(let k=0;k<16;k++)m[k]+=bone[k]*w;
       const px=m[0]*x+m[4]*y+m[8]*z+m[12],py=m[1]*x+m[5]*y+m[9]*z+m[13];
       const pz=m[2]*x+m[6]*y+m[10]*z+m[14],gap=py+DECK_HEIGHT-deckHeight(px,pz);
       // Linear skinning pulls the inseam up between the turned thighs. Restore
       // the soft-tissue volume behind the seam before shaping its loaded surface.
-      const seam=Math.exp(-Math.pow(x/.076,2)) * Math.exp(-Math.pow((y-.803)/.077,4));
+      const seam=heel?0:Math.exp(-Math.pow(x/.076,2)) * Math.exp(-Math.pow((y-.803)/.077,4));
       const back=1-MathUtils.smoothstep(z,.005,.078);
       const settle=.068*seam*back;
       if(gap>.012 && settle<.0001)return;

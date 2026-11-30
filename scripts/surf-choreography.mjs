@@ -37,7 +37,8 @@ function seated(t,d) {
   for(const side of sides) {
     const sign=side==='Left'?1:-1, near=sign===-d;
     p[side+'Foot']=near?[sign*.516,-.115,-.025]:[sign*.125,.108,.365];
-    p[side+'Sole']=[near?.80:-.18,sign*.09,0];
+    p[side+'Sole']=[near?.45:-.79,sign*.09,0];
+    p[side+'FreeAnkle']=[near?1:0];
     p[side+'Knee']=near?[sign, .50,-.20]:[sign*.55,.67,1];
     p[side+'Hand']=near?[sign*.231,.233+.004*breath,-.235]:[sign*.198,.079,-.407];
     p[side+'Fingers']=near?[sign*.36,-.55,.72]:[sign*.08,-.65,-.75];
@@ -86,6 +87,7 @@ function paddle(phase) {
     const flutter=.5+.5*Math.sin(t*tau+.65);
     p[side+'Foot']=[sign*(.115+.018*flutter),.19+.105*flutter,-.685+.030*flutter];
     p[side+'Sole']=[2.20+.20*flutter,sign*.07,0];
+    p[side+'FreeAnkle']=[.38];
     p[side+'Knee']=[sign*.07,-1,.1];
   }
   return p;
@@ -124,7 +126,7 @@ function ride(phase,rail=0) {
     chest:[.10-.07*swell,.28+.37*rail,.11*rail-.042*follow],
     head:[-.13+.06*swell,.77+.22*rail,.085*rail],
     LeftFoot:[.063,.117,.374], RightFoot:[-.047,.120,-.352],
-    LeftSole:[0,-.91,0],RightSole:[0,-1.55,0],
+    LeftSole:[0,-.91,0],RightSole:[0,-1.55,0],LeftFreeAnkle:[0],RightFreeAnkle:[0],
     LeftKnee:[-.73,-.12,.83],RightKnee:[-.96,0,-.15],
     LeftHand:[-.085-.18*rail,.967+.102*swell+.19*rail,.544-.088*rail],
     RightHand:[.136-.22*rail,.974-.09*swell-.205*rail,-.49+.08*rail],
@@ -202,6 +204,8 @@ for(const d of [1,-1]) {
   fold[far+'Foot']=[d*.14,.118,.40];fold[far+'Knee']=[d*1.5,.2,.65];
   gather.hips=[d*.035,.292,-.15];gather.pelvis=[.89,d*.12,0];gather.chest=[.35,0,0];
   gather[near+'Foot']=[-d*.19,.166,-.52];gather[far+'Foot']=[d*.51,.196,-.11];
+  fold[near+'FreeAnkle']=[.92];fold[far+'FreeAnkle']=[0];
+  gather[near+'FreeAnkle']=[.72];gather[far+'FreeAnkle']=[.94];
   gather[near+'Knee']=[-d*.39,-.70,1];gather[far+'Knee']=[d*.50,-.72,1];
   for (const side of sides) {
     const sign=side==='Left'?1:-1;
@@ -230,6 +234,10 @@ for(const d of [1,-1]) {
       p.LeftKnee[0]+=.82*arc;
       p.hips[1]+=.085*arc;
     }
+    // The far hand passes above the returning toes as the rider sits back.
+    const clearToes=smooth(t,.60,.71)*(1-smooth(t,.77,.89));
+    p[far+'Hand'][1]+=.145*clearToes;
+    p[far+'Hand'][0]+=d*.096*clearToes;
     return t>.72&&t<1?liftHands(p,Math.sin(Math.PI*(t-.72)/.28)**2):p;
   }
   choreography.push(

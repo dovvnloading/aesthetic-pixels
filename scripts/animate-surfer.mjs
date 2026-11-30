@@ -1,6 +1,7 @@
 // Bake the board-space choreography onto the existing Meshy skin. Run with Node.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Bone, Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
+import { refineAnkles } from './ankle-skin.mjs';
 import { skinSupport } from './skin-support.mjs';
 import { choreography } from './surf-choreography.mjs';
 
@@ -8,7 +9,7 @@ const asset = new URL('../src/art/plover-surfer.glb',import.meta.url);
 const bytes = readFileSync(asset);
 const jsonEnd = 20 + bytes.readUInt32LE(12);
 const gltf = JSON.parse(bytes.toString('utf8',20,jsonEnd));
-const sourceBin = bytes.subarray(jsonEnd+8);
+const sourceBin = refineAnkles(gltf,bytes.subarray(jsonEnd+8));
 const nodes = gltf.nodes.map(node=>{
   const bone=new Bone();
   bone.name=node.name;
@@ -92,7 +93,7 @@ function clearDeck(bend,axis,centerY,radius,floor) {
   bend.copy(up).multiplyScalar(component).addScaledVector(side,sign*Math.sqrt(1-component*component));
 }
 let sampleInterval=0;
-function solve(limb,target,pole,minJointY) {
+function solve(limb,target,pole,minJointY,refit=false) {
   const {a,b,upper,lower}=limb;
   const pivot=pos(a),axis=v(target).sub(pivot);
   const distance=MathUtils.clamp(axis.length(),Math.abs(upper-lower)+.001,upper+lower-.001);
@@ -101,16 +102,7 @@ function solve(limb,target,pole,minJointY) {
   const radius=Math.sqrt(Math.max(0,upper*upper-along*along));
   const bend=v(pole);bend.addScaledVector(axis,-bend.dot(axis)).normalize();
   if(minJointY!==undefined) clearDeck(bend,axis,pivot.y+axis.y*along,radius,minJointY);
-  // When a limb passes near full extension its preferred pole can cross the limb
-  // axis. Carry the bend plane through that singularity without twisting the skin.
-  if (sampleInterval && limb.previousBend) {
-    const transport=new Quaternion().setFromUnitVectors(limb.lastAxis,axis);
-    const previous=limb.previousBend.clone().applyQuaternion(transport);
-    const angle=Math.atan2(axis.dot(previous.clone().cross(bend)),previous.dot(bend));
-    const limit=sampleInterval*(minJointY===undefined?9:7.5);
-    bend.copy(previous).applyAxisAngle(axis,MathUtils.clamp(angle,-limit,limit));
-  }
-  if(minJointY!==undefined && radius>.01) {
+  if(!refit && minJointY!==undefined && radius>.01) {
     // Guide a folding calf around the pelvis. A pole alone can point through the
     // abdomen while a foot is sweeping past the hip during a pop-up or remount.
     const origin=pos(hips),spine=pos(bones.get('Spine01')).sub(origin),length=spine.lengthSq();
@@ -143,6 +135,15 @@ function solve(limb,target,pole,minJointY) {
       }
     }
   }
+  // When a limb passes near full extension its preferred pole can cross the limb
+  // axis. Carry the bend plane through that singularity without twisting the skin.
+  if ((sampleInterval || refit) && limb.previousBend) {
+    const transport=new Quaternion().setFromUnitVectors(limb.lastAxis,axis);
+    const previous=limb.previousBend.clone().applyQuaternion(transport);
+    const angle=Math.atan2(axis.dot(previous.clone().cross(bend)),previous.dot(bend));
+    const limit=refit?0:sampleInterval*(minJointY===undefined?9:8.5);
+    bend.copy(previous).applyAxisAngle(axis,MathUtils.clamp(angle,-limit,limit));
+  }
   limb.previousBend=bend.clone();limb.lastAxis=axis;
   const thigh=axis.clone().multiplyScalar(along).addScaledVector(bend,radius);
   const shin=axis.clone().multiplyScalar(distance).sub(thigh);
@@ -156,6 +157,39 @@ function offset(bone,delta) {
   // Delta is expressed in the character's neutral anatomical coordinates.
   b.quaternion.copy(local).multiply(rest.clone().invert()).multiply(angles(delta)).multiply(rest);
 }
+function poseAnkle(side,leg,wanted,loose,dangling) {
+  const shin=rot(leg.b).multiply(bind.get(side+'Leg').world.clone().invert());
+  const rotation=wanted.clone();
+  if(loose>0)rotation.slerp(shin.clone().multiply(angles([.61,0,0])),loose);
+  if(dangling>0) {
+    // A dangling foot settles toes-down under gravity. Keep its roll from the
+    // relaxed leg instead of imposing the board's flat orientation on the ankle.
+    const forward=new Vector3(0,0,1).applyQuaternion(rotation);
+    const down=new Vector3(side==='Left'?.38:-.38,-.68,.62).normalize();
+    const settle=new Quaternion().setFromUnitVectors(forward,down);
+    rotation.premultiply(new Quaternion().slerp(settle,.90*dangling));
+  }
+  const calfAxis=pos(leg.c).sub(pos(leg.b)).normalize();
+  const toe=bind.get(side+'ToeBase').point.clone().sub(bind.get(side+'Foot').point).normalize().applyQuaternion(rotation);
+  const towardKnee=calfAxis.clone().negate(),angle=toe.angleTo(towardKnee);
+  if(angle<1.27)rotation.premultiply(new Quaternion().setFromAxisAngle(towardKnee.cross(toe).normalize(),1.27-angle));
+  // Swing the foot at the ankle; transfer axial rotation gradually up the calf.
+  const relative=rotation.clone().multiply(shin.clone().invert());
+  if(relative.w<0)relative.set(-relative.x,-relative.y,-relative.z,-relative.w);
+  const twist=2*Math.atan2(relative.x*calfAxis.x+relative.y*calfAxis.y+relative.z*calfAxis.z,relative.w);
+  let calfTwist=MathUtils.clamp(twist*.72,-1.18,1.18);
+  if(leg.bakeDt && leg.lastTwist!==undefined)calfTwist=leg.lastTwist+MathUtils.clamp(calfTwist-leg.lastTwist,-leg.bakeDt*12,leg.bakeDt*12);
+  leg.nextTwist=calfTwist;
+  const lower=new Quaternion().setFromAxisAngle(calfAxis,calfTwist).multiply(shin);
+  // Limit articulation in the co-rotating calf frame. A shortest-path halfway
+  // quaternion is ambiguous at 180 degrees and would flip the helper in a tuck.
+  const goal=new Quaternion().rotateTowards(lower.clone().invert().multiply(rotation),1.49);
+  leg.nextAnkle=leg.lastAnkle && leg.bakeDt?leg.lastAnkle.clone().rotateTowards(goal,leg.bakeDt*14):goal;
+  rotation.copy(lower).multiply(leg.nextAnkle);
+  turn(leg.c,rotation.clone().multiply(bind.get(side+'Foot').world));
+  turn(bones.get(side+'CalfTwist'),lower.clone().multiply(bind.get(side+'CalfTwist').world));
+  turn(bones.get(side+'AnkleFlex'),lower.slerp(rotation,.52).multiply(bind.get(side+'AnkleFlex').world));
+}
 function apply(p, fitting=false) {
   support.setSeatWeights(p.seat);
   for(const [name,b] of bones) b.quaternion.copy(bind.get(name).local);
@@ -164,33 +198,34 @@ function apply(p, fitting=false) {
   offset('Spine02',p.chest.map(x=>x*.42));offset('Spine01',p.chest.map(x=>x*.58));
   offset('neck',p.head.map(x=>x*.46));offset('Head',p.head.map(x=>x*.54));
   for(const {side,leg,arm,sole} of limbs) {
+    leg.bakeDt=sampleInterval;
     const rotation=angles(p[side+'Sole']);
     const upInFootSpace=new Vector3(0,1,0).applyQuaternion(rotation.clone().invert());
-    const target=[...p[side+'Foot']];
+    const pivotShift=v(gltf.asset.extras.ankleRig.offsets[side]).applyQuaternion(rotation);
+    const target=v(p[side+'Foot']).add(pivotShift).toArray();
+    const dangling=p.seat?.[side==='Right'?0:1]??0;
+    const loose=Math.max(p[side+'FreeAnkle'][0],MathUtils.smootherstep(Math.abs(target[0]),.235,.43)*.94);
     const inboard=1-MathUtils.smootherstep(Math.abs(target[0]),.383,.45);
     let floor=target[1];
     const railRoom=.026*MathUtils.smootherstep(Math.abs(target[0]),.22,.32);
     for(const point of sole) floor=Math.max(floor,.002+railRoom-point.dot(upInFootSpace));
     target[1]=MathUtils.lerp(target[1],floor,inboard);
     solve(leg,target,p[side+'Knee'],.049);
-    // Keep the instep from folding backwards into the moving calf.
-    const toe=bind.get(side+'ToeBase').point.clone().sub(bind.get(side+'Foot').point).normalize().applyQuaternion(rotation);
-    const calf=pos(leg.b).sub(pos(leg.c)).normalize(),angle=toe.angleTo(calf);
-    if(angle<1.27){
-      const axis=calf.clone().cross(toe).normalize();
-      rotation.premultiply(new Quaternion().setFromAxisAngle(axis,1.27-angle));
-    }
-    turn(leg.c,rotation.clone().multiply(bind.get(side+'Foot').world));
+    poseAnkle(side,leg,rotation,loose,dangling);
     // Set the heel on the real cambered deck independently of the seat.
     const seated=(p.seat?.[0]??0)+(p.seat?.[1]??0);
     if(seated*inboard>.001){
       support.update();
       const gap=support.clearance(side+'Foot');
-      if(Number.isFinite(gap))target[1]-=inboard*seated*(gap-.0015);
+      // During fitting, allow the heel pad to compress over its footprint.
+      // Playback applies that pressure shape and seats it flush with the resin.
+      const heelGap=fitting?-.0045:.00045;
+      if(Number.isFinite(gap))target[1]-=inboard*seated*(gap-heelGap);
       const interval=sampleInterval;sampleInterval=0;
-      solve(leg,target,p[side+'Knee'],.049);sampleInterval=interval;
-      turn(leg.c,rotation.multiply(bind.get(side+'Foot').world));
+      solve(leg,target,p[side+'Knee'],.049,true);sampleInterval=interval;
+      poseAnkle(side,leg,rotation,loose,dangling);
     }
+    leg.lastTwist=leg.nextTwist;leg.lastAnkle=leg.nextAnkle;
     solve(arm,p[side+'Hand'],p[side+'Elbow']);
     const fingertip=bones.get(side+'Hand_End'),direction=v(p[side+'Fingers']);
     aim(arm.c,fingertip,direction);
@@ -258,7 +293,7 @@ for(const {name,seconds,pose} of choreography) {
     record(nodes.find(n=>n.name==='Mesh0'),'weights',p.seat??[0,0]);
     record(hips,'translation',hips.position.toArray());
     for(const b of bones.values()){
-      if(!b.children.length || b.name.endsWith('Shoulder') || b.name.endsWith('ToeBase'))continue;
+      if((!b.children.length && !/CalfTwist|AnkleFlex/.test(b.name)) || b.name.endsWith('Shoulder') || b.name.endsWith('ToeBase'))continue;
       record(b,'rotation',b.quaternion.toArray());
     }
   }
@@ -298,4 +333,4 @@ function chunk(type,data,fill) {
 const json=chunk('JSON',Buffer.from(JSON.stringify(gltf)),32), bin=chunk('BIN\0',Buffer.concat(chunks),0);
 const header=Buffer.from(bytes.subarray(0,12));header.writeUInt32LE(12+json.length+bin.length,8);
 writeFileSync(asset,Buffer.concat([header,json,bin]));
-console.log('Baked '+gltf.animations.length+' clips on '+bones.size+' Meshy joints.');
+console.log('Baked '+gltf.animations.length+' clips on '+bones.size+' rig joints.');

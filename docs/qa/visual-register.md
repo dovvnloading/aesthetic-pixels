@@ -11,6 +11,7 @@ The screenshots and recordings below come from the running WebGL game. The sourc
 | Paddle | [Prone pose](plover-point/paddle.jpg) |
 | Matched ride | [Daylight](plover-point/day.jpg) · [Sunset](plover-point/dusk.jpg) · [Moonlight](plover-point/moon.jpg) |
 | Seat contact | [Gameplay comparison and inspection cameras](plover-point/seated-contact.jpg) |
+| Ankle deformation | [Before and after](plover-point/ankle-comparison.jpg) and [tracked close-ups through a full ride](plover-point/ankle-motion.mp4) |
 | Moving contacts | [Board and rider close-ups](plover-point/board-contact.jpg) |
 | Character animation | [14-second close-up with stereo game audio](plover-point/surfer-motion.mp4), cropped from a 2048 � 1152 gameplay recording. |
 | Complete rides | [Right-hand break](plover-point/right-ride.webm) · [Left-hand break](plover-point/left-ride.webm) |
@@ -26,6 +27,8 @@ The screenshots and recordings below come from the running WebGL game. The sourc
 | The board covered parts of the standing rider's feet. | The board follows the simulated heading, pitch and bank. The leg rig places each foot on the deck through the standing and carving poses. | Inspected both planted feet during mid-ride. |
 
 The seated surfer rests one calf over the rail and the opposite foot on deck. The tail camera shows the lower edge of the shorts against the board. The underside and overhead views show the submerged paddle stroke clearing the rail. Reproduce the isolated camera views with `node scripts/review-rider.mjs` and a Playwright Chromium installation.
+
+The ankle cameras follow the left and right feet at the same simulation ticks as the gameplay replay. Use `--ankles` with the rider review script for stills or `--motion` for the 30 fps frame sequence. The rig adds a calf twist and a half-bend joint on each side. Regression tests measure the area enclosed by material rings through the ankles, check adjacent rotation keys, and check the transition back to the seated feet.
 
 ## Executed checks
 

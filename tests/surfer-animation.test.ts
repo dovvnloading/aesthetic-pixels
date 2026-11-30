@@ -45,8 +45,8 @@ test('both seated poses keep a broad patch of the rear shorts on the rendered de
   // Points on the teal fabric, spread across both buttocks and front-to-back.
   // A foot, thigh or dangling finger cannot satisfy this contact assertion.
   const samples={
-    Right:[659,3353,3417,9804,13603,10020,6674,13599,10026,9808,6659,13598,9802,6668],
-    Left:[659,3353,3424,9802,6674,6652,13603,6657,6659,6651,6668,3417,10026,6653],
+    Right:[3386,6684,659,3353,3417,9804,13603,10020,6674,13599,10026,9808,6659,13598,9802,6668],
+    Left:[11594,13599,659,3353,3424,9802,6674,6652,13603,6657,6659,6651,6668,3417,10026,6653],
   };
   for(const direction of [1,-1] as const){
     state.breakDirection=direction;
