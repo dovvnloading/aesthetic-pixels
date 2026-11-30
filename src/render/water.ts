@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WAVE_GLSL } from '../sim/waves.ts';
+import { NEAR_WATER_STEP, WAVE_GLSL } from '../sim/waves.ts';
 import type { Paintings } from './paint.ts';
 
 const frameGLSL = /* glsl */ `
@@ -13,6 +13,17 @@ vec3 paint(vec2 uv) {
 }
 `;
 
+// The hull and the nearby water share a quarter-metre world lattice. Coarser
+// rings keep the offshore surface within the original triangle budget.
+function waterAxis(extent:number){
+  const positive:number[]=[];
+  for(let v=0;v<extent;){
+    v+=v<8?NEAR_WATER_STEP:v<18?.5:v<34?1:2;
+    positive.push(v);
+  }
+  return [...positive.map(v=>-v).reverse(),0,...positive];
+}
+
 export function createWater(art: Paintings) {
   const uniforms = {
     night: {value:0}, coastA: { value: art.day }, coastB: { value: art.day }, lightMix: { value: 1 },
@@ -20,7 +31,7 @@ export function createWater(art: Paintings) {
     surfaceMap: { value: art.seaLace }, viewport: { value: new THREE.Vector2() }, foamMap: { value: art.foamBreakup }, time: { value: 0 }, direction: { value: 1 },
     foamColor: { value: new THREE.Vector3(.94, .96, .87) },
     glassColor: { value: new THREE.Vector3(.14, .65, .65) },
-    strength: { value: 1 }, rider: { value: new THREE.Vector2() },
+    hull: {value:new THREE.Vector4()}, rider: { value: new THREE.Vector2() },
     heading: { value: new THREE.Vector2() }, study: { value: 0 },
   };
   const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -42,8 +53,11 @@ export function createWater(art: Paintings) {
   }));
   backdrop.frustumCulled = false;
   backdrop.renderOrder = -2;
-  const geometry = new THREE.PlaneGeometry(240, 175, 240, 162);
-  geometry.rotateX(-Math.PI / 2);
+  const xGrid=waterAxis(120),zGrid=waterAxis(88);
+  const geometry=new THREE.PlaneGeometry(1,1,xGrid.length-1,zGrid.length-1);
+  const points=geometry.getAttribute('position');
+  for(let z=0;z<zGrid.length;z++)for(let x=0;x<xGrid.length;x++)
+    points.setXYZ(z*xGrid.length+x,xGrid[x],0,zGrid[z]);
   const water = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms, transparent: true, side: THREE.DoubleSide, forceSinglePass: true,
     vertexShader: `
@@ -66,7 +80,8 @@ export function createWater(art: Paintings) {
       ${frameGLSL}
       uniform sampler2D foamMap, surfaceMap;
       uniform vec2 viewport;
-      uniform float time, direction, strength, study;
+      uniform float time, direction, study;
+      uniform vec4 hull;
       uniform vec3 foamColor, glassColor;
       uniform vec2 rider, heading;
       varying vec4 wave;
@@ -122,16 +137,23 @@ export function createWater(art: Paintings) {
         float trailing=thread*threadZone*smoothstep(-1.5,1.8,lip);
         float lacing=thread*wash*.97+trailing+thread*.10*focus;
         color=mix(color,foamColor,clamp(white+crestLine*.38+lipCap*(.34+.47*scallop)+lacing,0.,.96));
-        // Local rail wash, contact shadow and soft concentric ripples.
-        vec2 rel=p-rider;
-        vec2 axis=normalize(heading+vec2(.0001,0.));
-        float along=dot(rel,axis), across=dot(rel,vec2(-axis.y,axis.x));
-        float radius=length(vec2(along*.65,across*1.13));
-        color*=1.-.25*exp(-radius*radius*2.);
-        float ring=sin(radius*17.-time*3.8+.9*lace.b);
-        color+=foamColor*max(0.,ring-.7)*.18*exp(-radius*.8)*smoothstep(.55,1.,radius);
-        float rail=exp(-((abs(across)-.33)*(abs(across)-.33))/.0256)*exp(-along*along*.85);
-        color=mix(color,foamColor,rail*(.2+.4*lace.b)*strength);
+        // Only wetted rails displace water. The aft wash breaks up in world
+        // space while the board pulls away from the spray left on its old track.
+        vec2 rel=p-rider,axis=heading;
+        float along=dot(rel,axis),across=dot(rel,vec2(axis.y,-axis.x));
+        float t=clamp((along+1.40)/3.08,0.,1.);
+        float beam=.312*pow(max(0.,4.*t*(1.-t)),.47)*(1.+.07*(t-.5));
+        float rocker=.102*pow(max(0.,along/1.68),3.2)+.047*pow(max(0.,-along/1.4),3.5);
+        float immersed=world.y-(hull.x+along*hull.y+across*hull.z+rocker);
+        float wet=smoothstep(-.045,.025,immersed);
+        float speed=smoothstep(.25,5.5,hull.w);
+        float ends=smoothstep(-1.46,-1.15,along)*(1.-smoothstep(1.42,1.70,along));
+        float edge=abs(across)-beam;
+        float washWidth=.035+.085*speed;
+        float washEdge=exp(-pow((edge-.015)/washWidth,2.))*ends*wet;
+        float shadow=exp(-across*across/.14-along*along/1.3);
+        color*=1.-.16*shadow;
+        color=mix(color,foamColor,washEdge*(.065+.70*speed)*(.30+.70*lace.b));
         if(study>.5 && study<1.5) color=mix(color,color*vec3(.72,.95,1.13),.75);
         if(study>1.5) color=mix(color,color*vec3(1.08,.92,.90)+vec3(.025,.012,.04),.85);
         gl_FragColor=vec4(color,sea);

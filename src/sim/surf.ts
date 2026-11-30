@@ -1,4 +1,5 @@
-import { WAVE, clamp, sampleWave, crestPosition, crestGradient } from './waves.ts';
+import { WAVE, clamp, sampleWave, crestPosition, crestGradient, orbitalCurrent } from './waves.ts';
+import { HullResponse } from './hull.ts';
 
 export const PADDLE_OUT_SECONDS = 1.40;
 export const PADDLE_CYCLE_SECONDS = 1 / .82;
@@ -19,7 +20,10 @@ export interface SurfState {
   vx: number;
   vz: number;
   yaw: number;
+  /** World roll and the rider's lean relative to the supporting water. */
   bank: number;
+  railAngle: number;
+  waterSpeed: number;
   pitch: number;
   mode: SurfMode;
   modeTime: number;
@@ -57,6 +61,9 @@ export class SurfSimulation {
   events: SurfEvent[] = [];
   private accumulator = 0;
   private missedTime = 0;
+  private hull = new HullResponse();
+  private yawRate = 0;
+  private steering = 0;
 
   constructor(direction: 1 | -1 = 1) {
     this.state = this.initialState(direction);
@@ -65,9 +72,10 @@ export class SurfSimulation {
 
   private initialState(direction: 1 | -1, time = 0): SurfState {
     const x = -10 * direction;
+    const surface=sampleWave(x,0,time,direction);
     return {
-      time, x, y: sampleWave(x, 0, time, direction).height + 0.12, z: 0,
-      vx: 0, vz: 0, yaw: 0, bank: 0, pitch: 0,
+      time, x, y: surface.height-.014, z: 0,
+      vx: 0, vz: 0, yaw: 0, railAngle:0, waterSpeed:0, bank: Math.atan(surface.dx)+direction*.067, pitch: Math.atan(surface.dz)+.055,
       mode: 'float', modeTime: 0, paddlePosture: 0, rideTime: 0, rideDistance: 0,
       totalDistance: 0, rides: 0, bestRide: 0, waveIndex: null,
       breakDirection: direction, face: 0, energy: 0, spray: 0,
@@ -90,6 +98,9 @@ export class SurfSimulation {
     this.accumulator = 0;
     this.missedTime = 0;
     this.events = [];
+    this.hull=new HullResponse();
+    this.yawRate=0;
+    this.steering=0;
   }
 
   step(input: SurfInput = BASE_INPUT, dt = FIXED_DT): void {
@@ -119,6 +130,13 @@ export class SurfSimulation {
     s.modeTime = 0;
   }
 
+  private turn(rate:number,dt:number){
+    // A fin damps angular velocity. A reversal must unload one rail and cross
+    // through zero angular speed before the other rail takes the turn.
+    this.yawRate+=clamp((rate-this.yawRate)*5.2,-3.7,3.7)*dt;
+    this.state.yaw+=this.yawRate*dt;
+  }
+
   private tick(input: SurfInput): void {
     const s = this.state;
     const dt = FIXED_DT;
@@ -128,6 +146,9 @@ export class SurfSimulation {
     s.time += dt;
     s.modeTime += dt;
     let wave = sampleWave(s.x, s.z, s.time, direction);
+    const flow=orbitalCurrent(s.x,s.z,s.time,direction);
+    const throughWater=Math.hypot(s.vx-flow.x,s.vz-flow.z);
+    let rollDemand=0,strokeMoment=0;
     s.face = wave.face;
     s.energy = wave.energy;
     s.spray = damp(s.spray, 0, 3, dt);
@@ -137,12 +158,22 @@ export class SurfSimulation {
     if (s.mode === 'float' || s.mode === 'paddle' || s.mode === 'approach') {
       const paddle = Boolean(input.paddle || input.assist);
       // Holding the paddle key is only human paddle power. It never becomes a boost.
-      const heading = steer * 1.15 + (trim < -0.65 ? Math.PI : 0);
-      s.yaw += angleDifference(heading, s.yaw) * (1 - Math.exp(-2.2 * dt));
-      const effort = paddle ? 1.45 : 0;
-      const stroke = 0.94 + 0.06 * Math.sin(s.time * 6.2);
-      s.vx = damp(s.vx, Math.sin(s.yaw) * effort * stroke, 1.3, dt);
-      s.vz = damp(s.vz, Math.cos(s.yaw) * effort * stroke, 1.3, dt);
+      const heading=steer*1.15+(trim<-.65?Math.PI:0);
+      const phase=s.time/PADDLE_CYCLE_SECONDS%1;
+      const pull=(beat:number)=>beat<.52?Math.sin(Math.PI*beat/.52)**2:0;
+      const left=pull(phase),right=pull((phase+.5)%1);
+      const wet=clamp((s.paddlePosture-.72)/.28,0,1);
+      strokeMoment=paddle?direction*(left-right)*wet:0;
+      if(paddle || steer || trim<-.65){
+        const limit=.9+Math.min(throughWater*.30,.44);
+        this.turn(clamp(angleDifference(heading,s.yaw)*2,-limit,limit)-.24*strokeMoment,dt);
+      }else{
+        const beamFlow=(flow.x-s.vx)*Math.cos(s.yaw)-(flow.z-s.vz)*Math.sin(s.yaw);
+        this.turn(clamp(beamFlow*.23,-.24,.24),dt);
+      }
+      const effort=paddle?1.34+wet*(left+right-.52)*.72:0;
+      s.vx=damp(s.vx,flow.x+Math.sin(s.yaw)*effort,1.55,dt);
+      s.vz=damp(s.vz,flow.z+Math.cos(s.yaw)*effort,1.55,dt);
       const approaching = wave.face > -1 && wave.face < 9 && wave.energy > 0.4;
       this.mode(paddle ? (approaching ? 'approach' : 'paddle') : 'float');
       const aligned = Math.cos(s.yaw) > (input.assist ? 0.35 : 0.6);
@@ -155,14 +186,14 @@ export class SurfSimulation {
         this.missedTime = 0;
         this.mode('catch');
       }
-      s.bank = damp(s.bank, steer * -0.08, 3, dt);
+      rollDemand=-steer*.075;
     } else if (s.mode === 'catch' || s.mode === 'popup') {
       // Smooth acceleration into the actual moving face, then a timed human pop-up.
       const targetFace = 3.9;
       const carry = WAVE.speed + (targetFace - wave.face) * 0.9;
       s.vz = damp(s.vz, carry, 3.8, dt);
       s.vx = damp(s.vx, direction * (s.mode === 'popup' ? 2.6 : 0.7), 2.2, dt);
-      s.yaw += angleDifference(Math.atan2(s.vx, s.vz), s.yaw) * (1 - Math.exp(-4 * dt));
+      this.turn(clamp(angleDifference(Math.atan2(s.vx-flow.x,s.vz-flow.z),s.yaw)*3,-1.2,1.2),dt);
       if (wave.energy < 0.3) this.mode('recovery');
       else if (s.mode === 'catch' && s.modeTime >= 0.4) this.mode('popup');
       else if (s.mode === 'popup' && s.modeTime >= 0.8) this.mode('ride');
@@ -170,10 +201,14 @@ export class SurfSimulation {
       // Rails convert gravity down the wave into travel along the shoulder.
       // The wave's local transport exists only while the board remains on its face.
       const automaticCarve = input.assist && Math.abs(steer) < 0.06 ? Math.sin(s.rideTime * 0.65) * 0.16 * direction : 0;
-      const rail = clamp(steer + automaticCarve, -1, 1);
+      this.steering=damp(this.steering,clamp(steer+automaticCarve,-1,1),5.5,dt);
+      const rail=this.steering;
       const targetYaw = direction * 0.88 + rail * 1.12;
       const yawDelta = angleDifference(targetYaw, s.yaw);
-      s.yaw += yawDelta * (1 - Math.exp(-2.6 * dt));
+      const finAuthority=clamp(.25+.21*throughWater,.40,1.55);
+      const course=Math.atan2(s.vx-flow.x,s.vz-flow.z);
+      const slip=angleDifference(course,s.yaw);
+      this.turn(clamp(yawDelta*1.95+slip*1.85,-finAuthority,finAuthority),dt);
       const slopeForce = Math.max(0, -wave.dz) * 9.81;
       const whitewaterDrag = wave.breaking * Math.max(0, 1 - wave.face / 4) * 1.15;
       s.vx += (slopeForce * Math.sin(s.yaw) * 0.78 - s.vx * (0.68 + whitewaterDrag)) * dt;
@@ -183,7 +218,11 @@ export class SurfSimulation {
       // Passive rail lift balances the downslope pull. Player trim shifts that balance.
       const railBalance = (faceTarget - wave.face) * (input.assist ? 1.8 : 1.3);
       s.vz = damp(s.vz, waveCarry + railBalance, 2.5, dt);
-      s.bank = damp(s.bank, -rail * 0.44 - yawDelta * 0.14, 5, dt);
+      const across=(s.vx-flow.x)*Math.cos(s.yaw)-(s.vz-flow.z)*Math.sin(s.yaw);
+      const finDrag=across*(1-Math.exp(-1.85*dt));
+      s.vx-=Math.cos(s.yaw)*finDrag;
+      s.vz+=Math.sin(s.yaw)*finDrag;
+      rollDemand=-rail*.44-.085*this.yawRate;
       const speed = Math.hypot(s.vx, s.vz);
       s.spray = clamp(Math.abs(rail) * speed * 0.11, 0, 1);
       s.rideTime += dt;
@@ -196,23 +235,30 @@ export class SurfSimulation {
       if (this.missedTime > 0.65) this.mode('recovery');
     } else if (s.mode === 'kickout') {
       // Turn over the back, shed planing speed, and settle gently into the water.
-      const target = -direction * 2.6;
-      s.yaw += angleDifference(target, s.yaw) * (1 - Math.exp(-1.8 * dt));
-      s.vx = damp(s.vx, Math.sin(s.yaw) * 0.65, 1.4, dt);
-      s.vz = damp(s.vz, -0.6, 1.7, dt);
-      s.bank = damp(s.bank, direction * 0.25, 4, dt);
+      const heading=direction*2.10;
+      const speed=throughWater*Math.exp(-1.08*dt);
+      this.turn(clamp(angleDifference(heading,s.yaw)*2.2,-1.45,1.45)*clamp(speed/.8,0,1),dt);
+      // Change the track as the nose comes around. The last part of the arc
+      // carries into recovery with the existing linear and angular momentum.
+      const blend=1-Math.exp(-4.2*dt);
+      const dx=(s.vx-flow.x)*(1-blend)+Math.sin(s.yaw)*throughWater*blend;
+      const dz=(s.vz-flow.z)*(1-blend)+Math.cos(s.yaw)*throughWater*blend;
+      const length=Math.hypot(dx,dz)||1;
+      s.vx=flow.x+speed*dx/length;
+      s.vz=flow.z+speed*dz/length;
+      rollDemand=-.24*this.yawRate*clamp(speed/2,0,1);
       if (s.modeTime > 1.3) this.mode('recovery');
     } else {
-      s.vx = damp(s.vx, 0, 1.7, dt);
-      s.vz = damp(s.vz, 0, 1.7, dt);
-      s.bank = damp(s.bank, 0, 3, dt);
+      s.vx=damp(s.vx,flow.x,1.45,dt);
+      s.vz=damp(s.vz,flow.z,1.45,dt);
+      this.turn(0,dt);
       if (s.modeTime > 2.1) {
         s.waveIndex = null;
         this.mode('float');
       }
     }
 
-    // A authored finite break: reaching its quiet inside water ends a ride safely.
+    // An authored finite break: reaching its quiet inside water ends a ride safely.
     const speed = Math.hypot(s.vx, s.vz);
     if (speed > 8.5) { s.vx *= 8.5 / speed; s.vz *= 8.5 / speed; }
     s.x += s.vx * dt;
@@ -230,10 +276,11 @@ export class SurfSimulation {
     if (s.mode === 'paddle' || s.mode === 'approach') s.paddlePosture = Math.min(1,s.paddlePosture + dt/PADDLE_OUT_SECONDS);
     else if (s.mode === 'float') s.paddlePosture = Math.max(0,s.paddlePosture - dt/PADDLE_OUT_SECONDS);
     else s.paddlePosture = s.mode === 'catch' ? 1 : 0;
-    s.y = wave.height + 0.12;
+    if(s.mode!=='ride')this.steering=damp(this.steering,0,5.5,dt);
+    s.waterSpeed=Math.hypot(s.vx-flow.x,s.vz-flow.z);
+    s.railAngle=damp(s.railAngle,rollDemand,6.5,dt);
+    this.hull.update(s,s.railAngle,strokeMoment,s.waterSpeed,dt);
     s.face = wave.face;
     s.energy = wave.energy;
-    const alongSlope = wave.dx * Math.sin(s.yaw) + wave.dz * Math.cos(s.yaw);
-    s.pitch = damp(s.pitch, Math.atan(alongSlope), 8, dt);
   }
 }

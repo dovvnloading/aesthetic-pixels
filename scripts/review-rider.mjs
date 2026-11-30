@@ -13,17 +13,21 @@ try {
   await page.route('**/rider-review',r=>r.fulfill({contentType:'text/html',body:'<title>Rider review</title>'}));
   if(process.env.REFERENCE_GLB)await page.route('**/reference-rider.glb',route=>route.fulfill({path:resolve(process.env.REFERENCE_GLB),contentType:'model/gltf-binary'}));
   await page.goto(server.resolvedUrls.local[0]+'rider-review');
-  const gameplay=process.argv.includes('--gameplay');
+  const hull=process.argv.includes('--hull'),lineup=process.argv.includes('--lineup');
+  const gameplay=hull || process.argv.includes('--gameplay');
   if(!gameplay)await page.evaluate(async ([asset,direction])=>{
     window.shot=await(await import('/scripts/rider-views.ts')).inspection(asset,direction);
   },[process.env.REFERENCE_GLB?'/reference-rider.glb':undefined,process.argv.includes('--left')?-1:1]);
   const wrists=process.argv.includes('--wrists');
   if(gameplay){
-    const draw=await page.evaluateHandle(async()=>(await import('/scripts/gameplay-views.ts')).gameplayFrames());
-    for(const [name,start,count] of [['pop-up',195,96],['return',624,192]]){
-      for(let i=0;i<count;i++){
+    const draw=await page.evaluateHandle(async ([direction,idle])=>(await import('/scripts/gameplay-views.ts')).gameplayFrames(direction,idle),
+      [process.argv.includes('--left')?-1:1,lineup]);
+    const ranges=hull?[[lineup?'lineup':'ride',0,lineup?360:960]]:[['pop-up',195,96],['return',624,192]];
+    for(const [name,start,count] of ranges){
+      const stride=hull?2:1;
+      for(let i=0;i<count;i+=stride){
         const frame=await draw.evaluate((render,tick)=>render(tick),start+i);
-        await writeFile(join(output,name+'-'+String(i).padStart(4,'0')+'.jpg'),Buffer.from(frame,'base64'));
+        await writeFile(join(output,name+'-'+String(i/stride).padStart(4,'0')+'.jpg'),Buffer.from(frame,'base64'));
       }
     }
   }else if(wrists || process.argv.includes('--tissue')){

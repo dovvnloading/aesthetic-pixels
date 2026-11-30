@@ -6,9 +6,11 @@ import { fileURLToPath } from 'node:url';
 import { SurfSimulation, type SurfInput, type SurfState } from '../src/sim/surf.ts';
 import { sampleWave, WAVE } from '../src/sim/waves.ts';
 
+import { hullContactSampler } from './hull-contact.ts';
+
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = resolve(root, process.argv[2] ?? 'docs/qa/ride-trace.json');
-const columns = ['tick', 'time', 'mode', 'x', 'y', 'z', 'vx', 'vz', 'yaw', 'bank', 'face', 'breaking', 'energy', 'spray'] as const;
+const columns = ['tick', 'time', 'mode', 'x', 'y', 'z', 'vx', 'vz', 'yaw', 'bank', 'pitch', 'face', 'breaking', 'energy', 'spray'] as const;
 const idle: SurfInput = { steer: 0, paddle: false, trim: 0, kickOut: false, assist: false };
 const round = (value: number) => Number(value.toFixed(6));
 
@@ -34,7 +36,8 @@ function run(name: string, direction: 1 | -1, whitewater = false) {
   let previousControl = '';
   let maxSpeed = 0;
   let maxStep = 0;
-  let contactError = 0;
+  const measure=hullContactSampler();
+  let highestKeelGap=-Infinity,lowestFreeboard=Infinity,peakYawRate=0;
   for (let tick = 0; tick < 840; tick++) {
     const input = inputAt(tick, direction, whitewater);
     const serializedControl = JSON.stringify(input);
@@ -49,11 +52,14 @@ function run(name: string, direction: 1 | -1, whitewater = false) {
     frames.push({ ...s });
     maxSpeed = Math.max(maxSpeed, Math.hypot(s.vx, s.vz));
     maxStep = Math.max(maxStep, Math.hypot(s.x - before.x, s.z - before.z));
-    contactError = Math.max(contactError, Math.abs(s.y - wave.height - 0.12));
+    const {keelGap,deckFreeboard}=measure(s);
+    highestKeelGap=Math.max(highestKeelGap,keelGap);
+    lowestFreeboard=Math.min(lowestFreeboard,deckFreeboard);
+    peakYawRate=Math.max(peakYawRate,Math.abs(s.yaw-before.yaw)*60);
     if (tick % 12 === 0 || tick === 839) {
       samples.push([
         tick + 1, round(s.time), s.mode, round(s.x), round(s.y), round(s.z), round(s.vx), round(s.vz),
-        round(s.yaw), round(s.bank), round(s.face), round(wave.breaking), round(s.energy), round(s.spray),
+        round(s.yaw), round(s.bank), round(s.pitch), round(s.face), round(wave.breaking), round(s.energy), round(s.spray),
       ]);
     }
   }
@@ -77,12 +83,13 @@ function run(name: string, direction: 1 | -1, whitewater = false) {
     rideDistance: round(sim.state.lastRideDistance),
     maxSpeed: round(maxSpeed),
     maxStepDisplacement: round(maxStep),
-    maxSurfaceContactError: contactError,
+    highestKeelGap:round(highestKeelGap), lowestCenterDeckFreeboard:round(lowestFreeboard),
+    peakYawRate:round(peakYawRate),
     ...(whitewater ? {} : { dropFace: round(frames[389].face), climbFace: round(frames[479].face) }),
     finalPosition: [round(sim.state.x), round(sim.state.y), round(sim.state.z)],
   };
   if (!outcome.caughtMovingWave || !outcome.completedPopup || !outcome.recoveredToFloat || outcome.reachedBoundary
-    || outcome.maxSpeed > 8.5 || contactError > 1e-9 || outcome.commandedKickout === whitewater
+    || outcome.maxSpeed > 8.5 || highestKeelGap > .004 || outcome.commandedKickout === whitewater
     || (!whitewater && (railInputReversals !== 2 || frames[389].face < frames[479].face + 2))) {
     throw new Error(`Replay did not complete its required sequence: ${name}`);
   }
@@ -100,11 +107,11 @@ for (let i = 0; i < right.frames.length; i++) {
 }
 if (mirrorError > 1e-9) throw new Error(`Mirrored replay differs by ${mirrorError} metres.`);
 
-const sourceHashes = Object.fromEntries(['src/sim/surf.ts', 'src/sim/waves.ts', 'scripts/replay.ts'].map(path => [
+const sourceHashes = Object.fromEntries(['src/sim/surf.ts','src/sim/hull.ts','src/sim/board-shape.ts','src/sim/waves.ts','src/render/longboard.ts','scripts/hull-contact.ts','scripts/replay.ts'].map(path => [
   path, createHash('sha256').update(readFileSync(resolve(root, path))).digest('hex'),
 ]));
 const artifact = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   evidenceKind: 'deterministic-simulation-not-visual',
   limitations: [
     'These traces establish simulation behavior; they are not gameplay recordings or visual quality evidence.',

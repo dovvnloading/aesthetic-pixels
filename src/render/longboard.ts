@@ -1,22 +1,8 @@
 import * as THREE from 'three';
 
-// A ring at each station carries the rocker through the middle of the deck.
-// The flat working area rolls into a softer rail before meeting the bottom foil.
-export const DECK_HEIGHT = .064;
-const tail = -1.40, nose = 1.68;
-export function boardSection(z: number) {
-  const t = THREE.MathUtils.clamp((z-tail)/(nose-tail),0,1);
-  const halfWidth = .312 * Math.pow(Math.max(0,4*t*(1-t)),.47) * (1+.07*(t-.5));
-  const rocker = .102*Math.pow(Math.max(0,z/nose),3.2)+.047*Math.pow(Math.max(0,z/tail),3.5);
-  return {halfWidth,rocker};
-}
-export function deckHeight(x: number,z: number) {
-  if(z<tail||z>nose)return -Infinity;
-  const {halfWidth,rocker}=boardSection(z);
-  const u=Math.abs(x)/Math.max(halfWidth,.000001);
-  if(u>1)return -Infinity;
-  return DECK_HEIGHT + rocker - .040*(1-Math.pow(Math.max(0,1-u*u),.35));
-}
+import {boardSection,DECK_HEIGHT,foilHeight,nose,tail} from '../sim/board-shape.ts';
+export {boardSection,DECK_HEIGHT,deckHeight} from '../sim/board-shape.ts';
+
 export function longboardGeometry() {
   const positions: number[]=[], indices: number[]=[];
   const stations=80, facets=48;
@@ -25,7 +11,7 @@ export function longboardGeometry() {
     const {halfWidth,rocker}=boardSection(z);
     for(let j=0;j<facets;j++) {
       const a=j*Math.PI*2/facets, s=Math.sin(a);
-      const y=DECK_HEIGHT+rocker-.040+(s>=0?.040*Math.pow(s,.70):-.045*Math.pow(-s,.82));
+      const y=foilHeight(rocker,s);
       positions.push(halfWidth*Math.cos(a),y,z);
     }
   }

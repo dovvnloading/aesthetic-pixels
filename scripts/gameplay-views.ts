@@ -6,19 +6,19 @@ import {replayInput} from '../src/qa/lab.ts';
 
 // Render every simulation tick with the production camera. The capture clock
 // stays at 60 fps even if the recording machine needs longer to draw a frame.
-export async function gameplayFrames(){
+export async function gameplayFrames(direction:1|-1=1,lineup=false){
   const [paintings,surfer]=await Promise.all([loadPaintings(),loadSurfer()]);
   const canvas=document.createElement('canvas');
   canvas.style.width='1600px';canvas.style.height='900px';
   document.body.append(canvas);
-  const renderer=new CoastalRenderer(canvas,paintings,surfer),sim=new SurfSimulation(1);
+  const renderer=new CoastalRenderer(canvas,paintings,surfer),sim=new SurfSimulation(direction);
   const film=document.createElement('canvas');film.width=canvas.width;film.height=canvas.height;
   const context=film.getContext('2d')!;
   let tick=0;
   renderer.render(sim.state,0);
   return (target:number)=>{
     while(tick<target){
-      sim.step(replayInput(tick,1),1/60);
+      sim.step(lineup?undefined:replayInput(tick,direction),1/60);
       renderer.render(sim.state,1/60);tick++;
     }
     context.drawImage(canvas,0,0);

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { SurfSimulation, type SurfInput } from '../src/sim/surf.ts';
 import { WAVE, sampleWave, crestPosition } from '../src/sim/waves.ts';
 
+import { hullContactSampler } from '../scripts/hull-contact.ts';
+
 const idle: SurfInput = { steer: 0, paddle: false, trim: 0, kickOut: false, assist: false };
 const paddling: SurfInput = { ...idle, paddle: true };
 function advance(sim: SurfSimulation, seconds: number, input: SurfInput = idle, fps = 60) {
@@ -27,11 +29,17 @@ test('a crest physically propagates shoreward at the configured speed', () => {
 
 test('floating does not silently catch a passing wave or acquire boat power', () => {
   const sim = new SurfSimulation();
-  advance(sim, 25);
-  assert.equal(sim.state.mode, 'float');
-  close(sim.state.x, -10);
-  close(sim.state.z, 0);
-  close(sim.state.totalDistance, 0);
+  let landward=0,seaward=0,excursion=0,lowRoll=Infinity,highRoll=-Infinity;
+  for(let i=0;i<60*60;i++){
+    sim.step();const s=sim.state;
+    landward=Math.max(landward,s.vz);seaward=Math.min(seaward,s.vz);
+    excursion=Math.max(excursion,Math.hypot(s.x+10,s.z));
+    lowRoll=Math.min(lowRoll,s.bank);highRoll=Math.max(highRoll,s.bank);
+  }
+  assert.equal(sim.state.mode,'float');
+  assert.equal(sim.state.rideDistance,0);
+  assert.ok(landward>.10 && seaward<-.10 && excursion>.18 && excursion<1);
+  assert.ok(highRoll-lowRoll>.10);
   assert.equal(sim.events.length, 0);
 });
 
@@ -44,7 +52,7 @@ test('paddling in the flat outside water is speed-limited and has no boost', () 
   assert.ok(Math.hypot(sim.state.vx, sim.state.vz) < 1.45);
   assert.ok(!sim.events.some(event => event.to === 'catch'));
   advance(sim, 4);
-  assert.ok(Math.hypot(sim.state.vx, sim.state.vz) < 0.02, 'release damps paddle momentum');
+  assert.ok(sim.state.waterSpeed < .05, 'paddle thrust decays to the local drift');
 });
 
 test('a normal first paddle catches the actual wave then visibly pops up', () => {
@@ -104,7 +112,7 @@ test('kick-out stores one completed ride and settles into floating', () => {
   assert.equal(sim.state.mode, 'float');
   assert.equal(sim.state.rides, 1);
   assert.equal(sim.state.waveIndex, null);
-  assert.ok(Math.hypot(sim.state.vx, sim.state.vz) < 0.1);
+  assert.ok(sim.state.waterSpeed < .1);
   assert.ok(sim.events.some(event => event.to === 'recovery'));
 });
 
@@ -115,7 +123,7 @@ test('leaving the wave face loses planing energy and recovers gently', () => {
   assert.equal(sim.state.mode, 'recovery');
   advance(sim, 3);
   assert.equal(sim.state.mode, 'float');
-  assert.ok(Math.hypot(sim.state.vx, sim.state.vz) < 0.1);
+  assert.ok(sim.state.waterSpeed < .1);
 });
 
 test('falling behind the shoulder and climbing into the broken lip causes gentle recovery', () => {
@@ -131,13 +139,57 @@ test('falling behind the shoulder and climbing into the broken lip causes gentle
   assert.equal(sim.state.rides, 1);
 });
 
-test('board contact follows the exact sampled surface throughout a ride', () => {
-  const sim = new SurfSimulation();
-  for (let i = 0; i < 600; i++) {
-    sim.step({ ...paddling, steer: i > 300 ? Math.sin(i / 60) * 0.6 : 0 });
-    const s = sim.state;
-    close(s.y, sampleWave(s.x, s.z, s.time, s.breakDirection).height + 0.12);
+test('the moving longboard keeps a wetted hull and recovers its freeboard after loading',()=>{
+  const measure=hullContactSampler();
+  for(const steer of [-.65,.65]){
+    const sim=new SurfSimulation();
+    let dryDeck=0,frames=0;
+    for(let i=0;i<960;i++){
+      sim.step({...idle,paddle:i<270,steer:i>295 && i<485?steer:0,kickOut:i===552});
+      const contact=measure(sim.state);
+      assert.ok(contact.keelGap<.004,'whole hull cleared the water at '+sim.state.time);
+      assert.ok(contact.deckFreeboard>-.05,'center deck submerged at '+sim.state.time);
+      if(contact.deckFreeboard>0)dryDeck++;
+      frames++;
+    }
+    assert.ok(dryDeck/frames>.95);
   }
+});
+
+test('both breaks stay stable across late catches, rail reversals and interrupted exits',()=>{
+  const measure=hullContactSampler();
+  for(let run=0;run<64;run++){
+    const direction=run%2===0?1:-1,sim=new SurfSimulation(direction);
+    for(let i=0;i<60*35;i++){
+      const t=i/60;
+      sim.step({paddle:t<4.8 || Math.cos(.3*t+run)>.2,
+        steer:t<4?0:direction*Math.sin(t*(.4+(run%7)*.4)+run),
+        trim:.95*Math.sin(.7*t+run),kickOut:i===460+(run%15)*12,assist:run%3===0});
+      const s=sim.state;
+      assert.ok(Math.abs(s.bank)<1.05 && Math.abs(s.pitch)<.70);
+      if(i%6===0){
+        const c=measure(s);
+        assert.ok(c.keelGap<.012 && c.deckFreeboard>-.040,
+          'waterline on route '+run+' at '+t+' s: '+JSON.stringify(c));
+      }
+    }
+  }
+});
+
+test('the fin carries a carve into the exit and a released board keeps its heading',()=>{
+  const sim=riding();
+  let oldYaw=sim.state.yaw,oldRate=(oldYaw-sim.previous.yaw)*60,entry=0;
+  for(let i=0;i<540;i++){
+    sim.step({...idle,steer:i<55?1:i<110?-1:0,kickOut:i===120});
+    const s=sim.state,rate=(s.yaw-oldYaw)*60;
+    assert.ok(Math.abs(rate)<1.60 && Math.abs(rate-oldRate)*60<3.71);
+    if(s.mode==='float'){
+      if(sim.previous.mode!=='float')entry=s.yaw;
+      assert.ok(Math.abs(s.yaw-entry)<.14,'unpowered heading reset');
+    }
+    oldRate=rate;oldYaw=s.yaw;
+  }
+  assert.equal(sim.state.mode,'float');
 });
 
 test('30, 60, and 144 Hz display schedules produce identical simulation state and transitions', () => {

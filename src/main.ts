@@ -287,7 +287,11 @@ async function boot(){
   if(isPaused())return sim.state;
   const a=sim.alpha,p=sim.previous,s=sim.state;
   const yaw=p.yaw+Math.atan2(Math.sin(s.yaw-p.yaw),Math.cos(s.yaw-p.yaw))*a;
-  return{...s,paddlePosture:p.paddlePosture+(s.paddlePosture-p.paddlePosture)*a,time:p.time+(s.time-p.time)*a,x:p.x+(s.x-p.x)*a,y:p.y+(s.y-p.y)*a,z:p.z+(s.z-p.z)*a,bank:p.bank+(s.bank-p.bank)*a,pitch:p.pitch+(s.pitch-p.pitch)*a,yaw};
+  const lerp=(from:number,to:number)=>from+(to-from)*a;
+  return {...s,time:lerp(p.time,s.time),paddlePosture:lerp(p.paddlePosture,s.paddlePosture),
+    x:lerp(p.x,s.x),y:lerp(p.y,s.y),z:lerp(p.z,s.z),yaw,
+    bank:lerp(p.bank,s.bank),pitch:lerp(p.pitch,s.pitch),railAngle:lerp(p.railAngle,s.railAngle),
+    waterSpeed:lerp(p.waterSpeed,s.waterSpeed)};
  }
  function animate(now:number){
   loopFrame=requestAnimationFrame(animate);

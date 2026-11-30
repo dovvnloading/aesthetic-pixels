@@ -110,7 +110,7 @@ test('banking shifts the hips with planted feet and interrupted moves freeze in 
   let leftHip=0,rightHip=0;
   for(let frame=0;frame<=120;frame++) {
     state.rideTime=state.time=frame/60;
-    state.bank=.43*Math.sin(Math.PI*frame/60);
+    state.railAngle=.43*Math.sin(Math.PI*frame/60);
     animator.update(state);
     for(const [i,name] of ['LeftFoot','RightFoot'].entries()){
       if(frame===0)anchors[i]=point(name);

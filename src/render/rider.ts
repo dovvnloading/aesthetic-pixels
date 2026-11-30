@@ -28,7 +28,7 @@ export function createRider(surfer: Awaited<ReturnType<typeof loadSurfer>>) {
   rider.add(board,surfer.body);
   rider.rotation.order='YXZ';
   function update(s: SurfState) {
-    rider.position.set(s.x,s.y-.105,s.z);
+    rider.position.set(s.x,s.y,s.z);
     rider.rotation.set(-s.pitch,s.yaw,s.bank,'YXZ');
     surfer.update(s);
   }

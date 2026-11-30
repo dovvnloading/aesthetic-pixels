@@ -16,6 +16,7 @@ The screenshots and recordings below come from the running WebGL game. The gamep
 | Chest and gluteal skinning | [Imported skin weights](plover-point/body-weights.jpg) and [textured motion through a ride and a breathing cycle](plover-point/body-motion.mp4) |
 | Pop-up | [Default gameplay camera at normal speed, 60 fps](plover-point/pop-up.mp4) |
 | Wrist deformation | [Left and right wrists through the ride at normal speed](plover-point/wrist-motion.mp4) |
+| Board on the water | [Matched before and after, 1x gameplay](plover-point/board-motion.mp4) |
 | Moving contacts | [Board and rider close-ups](plover-point/board-contact.jpg) |
 | Character animation | [14-second close-up with stereo game audio](plover-point/surfer-motion.mp4), cropped from a 2048 � 1152 gameplay recording. |
 | Complete rides | [Right-hand break](plover-point/right-ride.webm) · [Left-hand break](plover-point/left-ride.webm) |
@@ -40,15 +41,20 @@ The chest and upper glutes move in their attachment frames. The ribcage carries 
 
 The wrist pivots sit inside the narrowest part of the mesh. Forearm roll, wrist flexion and the heel of each palm distribute rotation across successive rings. The planted palm follows the camber after the hips take the load. Use `--wrists` for paired close-ups and `--gameplay` to render the pop-up and return through the default camera, one frame per simulation tick. The return runs from 00:10.40 to 00:13.60 at 60 fps.
 
+The board comparison shows a passing swell in the lineup, followed by the same paddle, turns and kick-out on both builds. Both panels use the same fixed crop of the gameplay camera. Run `node scripts/review-rider.mjs --hull` for the ride and add `--lineup` for the seated swell. Each exported frame advances the simulation by two ticks at 60 Hz. Play the sequence at 30 fps.
+
+Ten samples across the length and width of the board apply buoyancy and damping according to local immersion and water velocity. Pressure falls away as each rail lifts clear. Alternating strokes load opposite rails, the feet briefly compress the hull into the face on landing, and the fin carries residual turning speed into recovery. The replay trace records the deepest sampled hull point and the freeboard along the middle of the deck against the nearby water triangles.
+
 ## Executed checks
 
+- The board tests cover 64 steering and trim schedules across both breaks, with interrupted exits and late catches. The full-ride traces check hull contact at 60 Hz. In the two matched rides, the center deck briefly dipped about 1 cm below the surface during recovery.
 - The 60 Hz simulation tests cover catch timing, paddle power, rail turns, recovery, mirrored directions, framerate independence and the next wave set. The full suite also exercises preferences and prototype preservation.
 - The character tests compare the skinned surface of the exported GLB with triangles of the rendered longboard between animation keys. Separate checks track the rear and center seam of the shorts through both idle loops, entering and interrupting strokes, ankle drift, loop seams and frozen photo frames. Twenty-four fabric samples stay within 2.5 mm of the deck through both idle loops and span more than 28 cm across the deck and 12 cm along it. The recovery test checks for thigh triangles crossing the waistband and limits fabric stretch on both breaks.
 - The tissue test compares the animated surface with the same limb poses and the five tissue controls at rest. The strongly weighted patches have about 3 cm of secondary excursion during the pop-up. On the return, the chest travels about 5 cm and the upper glutes about 4 cm, measured peak to peak in the attachment frame. Separate tests compare the projected depth of the outermost material points with their bind depth on both sides.
 - The wrist test tracks six material cross-sections per hand across all thirteen clips, checks adjacent rotation keys, and checks the return to idle. The contact test measures the palm heel and hand against the rendered deck on both breaks.
 - Blender imported the 47-joint skin. Across 162 sampled replay poses on each break, the checked chest and arm triangles and the checked glute and limb triangles stayed clear.
 - Both gameplay recordings include the stereo game mix with the Studio score and reactive water effects.
-- Both deterministic recorded routes contain a catch, a pop-up, two steering reversals, a kick-out, recovery and a return to the lineup. The recorded scripts each completed one ride. The corresponding simulation trace measured 27.59 m down the line.
+- Both deterministic recorded routes contain a catch, a pop-up, two steering reversals, a kick-out, recovery and a return to the lineup. The recorded scripts each completed one ride. The corresponding simulation trace measured 26.57 m down the line.
 - Playwright opened the self-contained production HTML directly from disk with networking disabled. The desktop path exercised actual keyboard controls, audio activation, lighting and settings persistence, pause, photo export and Drift.
 - Chromium's touch emulation at 390 × 844 exercised the hold-to-paddle button, a catch, and a tap-to-exit. Hardware touch devices, Safari, Firefox and physical gamepads still require separate testing.
 - A 1280 × 720 desktop capture run measured a median frame interval of 16.7 ms and a 95th percentile of 16.8 ms on this host. These values describe the recorded run.

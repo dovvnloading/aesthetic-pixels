@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { waterHeight } from '../sim/waves.ts';
 import type { SurfState } from '../sim/surf.ts';
 import { createWhitewater } from './whitewater.ts';
 import { createWater } from './water.ts';
@@ -92,7 +93,9 @@ export class CoastalRenderer {
     const targetZ=s.z+left*Math.sin(azimuth);
     this.anchor.x+=(targetX-this.anchor.x)*advance;
     this.anchor.y+=(targetZ-this.anchor.y)*advance;
-    const y=(3.04+(this.angle-38)*.064)*distance/wideDistance+(options.reducedMotion?0:s.y*(options.intro?.46:.86));
+    // Let the camera ride the swell while the board can rise or settle within the frame.
+    const swell=waterHeight(s.x,s.z,s.time,s.breakDirection)+.12;
+    const y=(3.04+(this.angle-38)*.064)*distance/wideDistance+(options.reducedMotion?0:swell*(options.intro?.46:.86));
     this.focalHeight+=(y-this.focalHeight)*advance;
     this.desired.set(this.anchor.x+Math.sin(azimuth)*distance,this.focalHeight,this.anchor.y+Math.cos(azimuth)*distance);
     this.lookAt.set(this.anchor.x,this.focalHeight,this.anchor.y);
@@ -109,11 +112,11 @@ export class CoastalRenderer {
     this.camera.zoom=this.zoom;this.camera.updateProjectionMatrix();
     this.camera.projectionMatrix.elements[9]=horizon*2-1;
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
-    this.sea.water.position.set(Math.round(s.x/8)*8,0,Math.round(s.z/8)*8);
+    this.sea.water.position.set(Math.round(s.x/2)*2,0,Math.round(s.z/2)*2);
     u.viewport.value.set(this.canvas.width,this.canvas.height);
     u.time.value=s.time;u.direction.value=s.breakDirection;
     u.rider.value.set(s.x,s.z);u.heading.value.set(Math.sin(s.yaw),Math.cos(s.yaw));
-    u.strength.value=s.mode==='ride'?1:.45;
+    u.hull.value.set(s.y,Math.tan(s.pitch),Math.tan(s.bank)/Math.cos(s.pitch),s.waterSpeed);
     const blend=reset?1:smooth(5,dt);
     u.lightMix.value=Math.min(1,u.lightMix.value+(reset?1:dt*1.7));
     u.foamColor.value.lerp(this.colors.foam,blend);u.glassColor.value.lerp(this.colors.glass,blend);

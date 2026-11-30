@@ -9,6 +9,8 @@ export const WAVE = Object.freeze({
   crestAngle: 0.15,
 });
 
+export const NEAR_WATER_STEP=.25;
+
 export interface WaveSample {
   height: number;
   dx: number;
@@ -58,11 +60,30 @@ function field(x: number, z: number, time: number, direction: 1 | -1): Omit<Wave
   const trough = Math.exp(-Math.pow((face - 9) / 5, 2));
   const ripple = Math.sin(u * 0.38 + z * 0.24 - time * 0.7) * 0.035
     + Math.sin(u * 0.13 - z * 0.43 + time * 0.58) * 0.025;
-  const height = amplitude * (crest - 0.13 * trough) + ripple;
+  const packet = .60 + .40 * Math.sin(.21*u - .16*z + .51*time);
+  const chop = packet * (.036*Math.sin(.86*u+.92*z-3.35*time)
+    + .022*Math.sin(-1.08*u+.72*z-3.57*time+.7));
+  const height = amplitude * (crest - 0.13 * trough) + ripple + chop;
   // The lip peels down the line instead of breaking everywhere simultaneously.
   const breaking = (1 - smoothstep(peel - 3, peel + 3, u)) * shelf * shoulder;
   const energy = amplitude / WAVE.height * Math.exp(-Math.pow(face / 12, 2));
   return { height, crestZ, face, breaking, energy, waveIndex };
+}
+
+export function waterHeight(x:number,z:number,time:number,direction:1|-1){
+  return field(x,z,time,direction).height;
+}
+
+// Water particles surge shoreward under the crest and draw back in the trough.
+// The signed change in slope gives a bounded orbital excursion over a swell.
+export function orbitalCurrent(x:number,z:number,time:number,direction:1|-1){
+  const center=WAVE.origin+time*WAVE.speed+crestOffset(x,direction);
+  const index=Math.round((z-center)/WAVE.spacing),crest=center+index*WAVE.spacing;
+  const face=z-crest,width=WAVE.backWidth+(WAVE.frontWidth-WAVE.backWidth)*smoothstep(-2,2,face);
+  const shelf=smoothstep(-54,-24,crest)*(1-smoothstep(38,67,crest));
+  const q=face/width;
+  const speed=1.8*WAVE.height*WAVE.speed/(width*width)*(1-2*q*q)*Math.exp(-q*q)*shelf;
+  return {x:-crestGradient(x,direction)*speed,z:speed};
 }
 
 export function sampleWave(x: number, z: number, time: number, direction: 1 | -1 = 1): WaveSample {
@@ -97,7 +118,9 @@ vec4 waveInfo(vec2 p, float t, float direction) {
   float trough = exp(-(face - 9.0) * (face - 9.0) / 25.0);
   float ripple = sin(u * 0.38 + p.y * 0.24 - t * 0.7) * 0.035
     + sin(u * 0.13 - p.y * 0.43 + t * 0.58) * 0.025;
-  float height = amplitude * (crest - 0.13 * trough) + ripple;
+  float packet=.60+.40*sin(.21*u-.16*p.y+.51*t);
+  float chop=packet*(.036*sin(.86*u+.92*p.y-3.35*t)+.022*sin(-1.08*u+.72*p.y-3.57*t+.7));
+  float height = amplitude * (crest - 0.13 * trough) + ripple + chop;
   float breaking = (1.0 - smoothstep(peel - 3.0, peel + 3.0, u)) * shelf * shoulder;
   float energy = amplitude / 2.8 * exp(-face * face / 144.0);
   return vec4(height, face, breaking, energy);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { SurfState } from '../sim/surf.ts';
+import { PADDLE_CYCLE_SECONDS, type SurfState } from '../sim/surf.ts';
 
 type SurferMode = SurfState['mode'];
 const smooth = THREE.MathUtils.smootherstep;
@@ -51,7 +51,7 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
     const seat=1-smooth(mount,0,.05);
     sample('Lineup'+side,time,seat,true);
     sample('PaddleOut'+side,mount*entryLength,Math.max(0,1-stroke-seat));
-    sample('Paddle',time,stroke,true);
+    sample('Paddle',time+(side==='Left'?PADDLE_CYCLE_SECONDS/2:0),stroke,true);
   }
 
   function update(s: SurfState) {
@@ -93,14 +93,14 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
       const strokes = smooth(mount,.92,1);
       sample('Lineup'+side,s.time,seated,true);
       sample('PaddleOut'+side,mount*entryLength,1-seated-strokes);
-      sample('Paddle',s.time,strokes,true);
+      sample('Paddle',s.time+(side==='Left'?PADDLE_CYCLE_SECONDS/2:0),strokes,true);
     } else if (s.mode === 'catch') {
       if(s.modeTime<braceTime)gather(side,s.time,s.modeTime,catchMount);
       else sample('Catch',s.modeTime-braceTime);
     } else if (s.mode === 'popup') {
       sample('PopUp',s.modeTime);
     } else if (s.mode === 'ride') {
-      const rail = THREE.MathUtils.clamp(s.bank/.43,-1,1);
+      const rail = THREE.MathUtils.clamp(s.railAngle/.43,-1,1);
       const weight = smooth(Math.abs(rail),0,1);
       const beat = s.rideTime + .35 * Math.sin(s.rideTime) * s.pitch;
       sample('Trim',beat,1-weight,true);
