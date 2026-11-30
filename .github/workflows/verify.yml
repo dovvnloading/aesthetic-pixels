@@ -16,3 +16,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aftertide-Plover-Point
+          path: dist/

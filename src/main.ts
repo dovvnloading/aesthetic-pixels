@@ -1,6 +1,10 @@
-import '@fontsource/fredoka/latin-600.css';
-import '@fontsource/nunito/latin-600.css';
-import '@fontsource/nunito/latin-800.css';
+import '@fontsource/instrument-serif/latin-400.css';
+import '@fontsource/instrument-serif/latin-400-italic.css';
+import '@fontsource/dm-sans/latin-400.css';
+import '@fontsource/dm-sans/latin-500.css';
+import '@fontsource/dm-sans/latin-600.css';
+import { art, loadPaintings } from './render/paint.ts';
+import { crestCountdown, drawForecast } from './swell-report.ts';
 import '../style.css';
 import { SurfSimulation, type SurfInput, type SurfState } from './sim/surf.ts';
 import { CoastalRenderer } from './render/renderer.ts';
@@ -16,16 +20,20 @@ const el = <T extends HTMLElement = HTMLElement>(id:string) => {
 const icon=(id:string,symbol:string)=>document.getElementById(id)?.setAttribute('href',`#i-${symbol}`);
 const isField=(t:EventTarget|null)=>t instanceof HTMLElement&&!!t.closest('input,textarea,select,button,a,dialog');
 const formatTime=(s:number)=>`${Math.floor(s/60)}:${Math.floor(s%60).toString().padStart(2,'0')}`;
-function boot(){
+async function boot(){
+ for(const light of ['day','dusk','moon'] as const){
+  document.documentElement.style.setProperty('--art-'+light,`url("${art[light]}")`);
+ }
  let raw:string|null=null;
  try{raw=localStorage.getItem(PREFERENCE_KEY)}catch{}
  const preferences=readPreferences(raw,matchMedia('(prefers-reduced-motion: reduce)').matches);
  const params=new URLSearchParams(location.search),lab=params.get('lab')==='1';
  const canvas=el<HTMLCanvasElement>('sea'),audio=new OceanAudio();
  let renderer:CoastalRenderer;
- try{renderer=new CoastalRenderer(canvas)}catch(error){
+ try{renderer=new CoastalRenderer(canvas,await loadPaintings())}catch(error){
   console.error('The coastal renderer could not start.',error);
   el('gpu-fallback').hidden=false;el('intro').hidden=true;
+  document.querySelectorAll<HTMLElement>('.hud').forEach(node=>node.hidden=true);
   el('retry').onclick=()=>location.reload();return;
  }
  let sim=new SurfSimulation(preferences.direction);
@@ -83,6 +91,10 @@ function boot(){
  }
  function openDialog(id:string){
   if(photo)return;closeDialog();activeDialog=el<HTMLDialogElement>(id);
+  if(id==='report-dialog'){
+   el('report-direction').textContent=preferences.direction===1?'Right-hand reef':'Left-hand reef';
+   el('report-crest').textContent=crestCountdown(sim.state).toFixed(1)+' seconds';
+  }
   if(id==='pause-dialog'){
    el('session-time').textContent=formatTime(sessionSeconds);
    el('session-waves').textContent=String(sim.state.rides+(sim.state.mode==='ride'?1:0));
@@ -120,7 +132,7 @@ function boot(){
  function returnToShore(){
   surfLab?.cancel(false);closeDialog();started=false;captureFrozen=false;setDrifting(false,false);
   clearInput();sim.reset(preferences.direction);document.body.classList.remove('is-playing');
-  el('intro').hidden=false;el('play-heading').hidden=true;el('pause').hidden=false;
+  el('intro').hidden=false;el('play-heading').hidden=true;el('pause').hidden=true;
   el('ride-note').hidden=true;el('start').focus();updateUi();
  }
  function enterPhoto(){
@@ -140,9 +152,11 @@ function boot(){
   }catch{toast('That photograph couldn’t be saved. Please try again.')}
  }
  el<HTMLButtonElement>('start').disabled=false;
- el('start').innerHTML='Go surfing <svg aria-hidden="true"><use href="#i-arrow"/></svg>';
+ el('start').innerHTML='Paddle out <svg aria-hidden="true"><use href="#i-arrow"/></svg>';
  el<HTMLButtonElement>('watch').disabled=false;
  el('start').onclick=()=>enterWater();el('watch').onclick=()=>enterWater(true);
+ el('swell-report').onclick=()=>openDialog('report-dialog');
+ document.querySelectorAll<HTMLElement>('[data-open]').forEach(button=>button.onclick=()=>openDialog(button.dataset.open!));
  el('home').onclick=e=>{e.preventDefault();openDialog('pause-dialog')};
  el('drift').onclick=()=>{if(!started)enterWater(true);else setDrifting(!drifting)};
  el('sound').onclick=()=>void changeSound(!soundEnabled);
@@ -182,6 +196,7 @@ function boot(){
    e.preventDefault();if(photo)leavePhoto();else if(activeDialog)closeDialog();else if(started)openDialog('pause-dialog');return;
   }
   if(e.ctrlKey||e.metaKey||e.altKey||isField(e.target))return;
+  if(key===' '&&!started&&!isPaused())enterWater();
   if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(key)&&started)e.preventDefault();
   keys.add(key);if(e.repeat)return;
   if(key==='p')photo?leavePhoto():enterPhoto();
@@ -240,17 +255,20 @@ function boot(){
   const names={float:'In the lineup',paddle:'Paddling',approach:'Swell approaching',catch:'Wave caught',popup:'Standing up',ride:'Riding the shoulder',kickout:'Kicking out',recovery:'Back on the board'};
   el('state-label').textContent=names[s.mode];
   el('session-eyebrow').textContent=drifting?'Drift mode':preferences.direction===1?'Right-hand break':'Left-hand break';
-  el('footer-subtitle').textContent=`${s.rides} ${s.rides===1?'wave':'waves'} · ${formatTime(sessionSeconds)} by the sea`;
-  el('control-hint').hidden=true;
+  const caught=s.rides+Number(s.mode==='ride');
+  el('footer-subtitle').textContent=`${caught} ${caught===1?'wave':'waves'} · ${formatTime(sessionSeconds)} by the sea`;
+  el('control-hint').hidden=!preferences.hints;
+  drawForecast(el<HTMLCanvasElement>('swell-chart'),s);
   el('touch-controls').hidden=!started||!touchLayout||drifting;
   const returnReady=s.atBoundary||(s.mode==='float'&&s.z>20);
+  el('touch-exit').hidden=!returnReady&&!['catch','popup','ride'].includes(s.mode);
   lineupButton.hidden=!returnReady;
   el('surf-prompt').hidden=!started||(!preferences.hints&&!returnReady)||drifting;
   el('prompt-text').textContent=returnReady?'Ready for another wave?':({
    float:touchLayout?'Hold Paddle to catch the next swell.':'Hold Space to paddle.',
    paddle:'Keep paddling toward the swell.',approach:'Keep paddling — the crest is close.',
    catch:'Caught it. Your surfer will stand up.',popup:'Get ready to steer along the wave.',
-   ride:touchLayout?'Steer along the wave. Hold Trim to descend.':'A / D steer · W / S trim · E exit',
+   ride:touchLayout?'Steer along the wave. Hold Trim to descend.':'W / S trim · E kick out',
    kickout:'Leaving the wave.',recovery:'A short rest, then another wave.',
   }[s.mode]);
   el('touch-exit').querySelector('span')!.textContent=returnReady?'PADDLE OUT':'LEAVE WAVE';
@@ -274,7 +292,7 @@ function boot(){
   if(elapsed>0&&elapsed<500){frameTimes.push(elapsed);if(frameTimes.length>300)frameTimes.shift()}
   if(!isPaused()){
    if(surfLab?.active)surfLab.advance(dt);else sim.step(readInput(),started?dt:dt*.2);if(started)sessionSeconds+=dt;
-   if(!started&&sim.state.time>=8.8)returnToLineup(false);
+
    if((!started||drifting)&&sim.state.mode==='recovery'&&sim.state.modeTime>1.8)returnToLineup(false);
    if((!started||drifting)&&(sim.state.atBoundary||(sim.state.mode==='float'&&sim.state.z>20))){
     introReturnTimer+=dt;if(introReturnTimer>3.2)returnToLineup(false);
@@ -284,6 +302,10 @@ function boot(){
    if(started&&sim.state.mode==='ride'){
     el('ride-note').textContent='Wave caught';el('ride-note').hidden=false;
     window.setTimeout(()=>el('ride-note').hidden=true,2400);
+   }
+   if(started&&previousMode==='ride'&&sim.state.lastRideDistance>0){
+    el('ride-note').textContent=Math.round(sim.state.lastRideDistance)+' m down the line · '+sim.state.lastRide.toFixed(1)+' s';
+    el('ride-note').hidden=false;window.setTimeout(()=>el('ride-note').hidden=true,3800);
    }
    previousMode=sim.state.mode;
   }
@@ -296,11 +318,13 @@ function boot(){
  const requestedLight=params.get('light');if(requestedLight==='day'||requestedLight==='dusk'||requestedLight==='moon')changeLight(requestedLight,false);
  const angle=Number(params.get('camera'));if(angle>=30&&angle<=78)renderer.setCameraAngle(angle);
  const zoom=Number(params.get('zoom'));if(zoom>=.65&&zoom<=1.65)renderer.setZoom(zoom);
- if(params.get('shore')!=='1')enterWater(params.get('drift')==='1',false);
- else{el('intro').hidden=false;el('pause').hidden=false}
+ const directPlay=params.get('play')==='1'||params.get('drift')==='1'||lab||params.has('tick');
+ if(directPlay&&params.get('shore')!=='1')enterWater(params.get('drift')==='1',false);
+ else{el('intro').hidden=false;el('pause').hidden=true}
  const tickParam=params.get('tick');
  const ticks=tickParam!==null&&Number.isFinite(Number(tickParam))?Math.max(0,Math.min(36000,Math.floor(Number(tickParam)))):started?0:420;
  for(let i=0;i<ticks;i++)sim.step({steer:Math.sin(i/60*.52)*.16*preferences.direction,paddle:true,trim:0,kickOut:false,assist:true},1/60);
+ previousMode=sim.state.mode;
  if(tickParam!==null)captureFrozen=true;
  if(params.get('clean')==='1'){photo=true;document.body.classList.add('is-photo','is-capture');el('photo-panel').hidden=true}
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();transitioning=true;audio.pause(true);toast('Graphics interrupted. Reconnecting…')});

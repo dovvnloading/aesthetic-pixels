@@ -28,7 +28,12 @@ const smoothstep = (a: number, b: number, x: number) => {
 
 export function crestOffset(x: number, direction: 1 | -1 = 1): number {
   const u = x * direction;
-  return WAVE.crestAngle * u + Math.sin(u * 0.055) * 0.65;
+  return WAVE.crestAngle * u + Math.sin(u * 0.14) * 1.1 + Math.sin(u * .41) * .26;
+}
+
+export function crestGradient(x: number, direction: 1 | -1): number {
+  const u = x * direction;
+  return direction * (WAVE.crestAngle + .154 * Math.cos(u * .14) + .1066 * Math.cos(u * .41));
 }
 
 export function crestPosition(x: number, time: number, waveIndex: number, direction: 1 | -1 = 1): number {
@@ -44,7 +49,10 @@ function field(x: number, z: number, time: number, direction: 1 | -1): Omit<Wave
   // The wave shoals over the reef and dissipates in the shallow inside water.
   const shelf = smoothstep(-54, -24, crestZ) * (1 - smoothstep(38, 67, crestZ));
   const shoulder = smoothstep(-38, -22, u) * (1 - smoothstep(31, 55, u));
-  const amplitude = WAVE.height * shelf * shoulder * (0.9 + 0.1 * Math.cos(u * 0.045));
+  const peel = -20 + (crestZ + 10) * 0.72;
+  const peak = Math.exp(-Math.pow((u - peel) / 12, 2));
+  const set = .96 + .04 * Math.cos(waveIndex * 1.72);
+  const amplitude = WAVE.height * shelf * shoulder * set * (.82 + .20 * peak + .045 * Math.cos(u * .28 + waveIndex));
   const width = face < 0 ? WAVE.backWidth : WAVE.frontWidth;
   const crest = Math.exp(-Math.pow(face / width, 2));
   const trough = Math.exp(-Math.pow((face - 9) / 5, 2));
@@ -52,7 +60,6 @@ function field(x: number, z: number, time: number, direction: 1 | -1): Omit<Wave
     + Math.sin(u * 0.13 - z * 0.43 + time * 0.58) * 0.025;
   const height = amplitude * (crest - 0.13 * trough) + ripple;
   // The lip peels down the line instead of breaking everywhere simultaneously.
-  const peel = -22 + (crestZ + 10) * 0.72;
   const breaking = (1 - smoothstep(peel - 3, peel + 3, u)) * shelf * shoulder;
   const energy = amplitude / WAVE.height * Math.exp(-Math.pow(face / 12, 2));
   return { height, crestZ, face, breaking, energy, waveIndex };
@@ -70,24 +77,29 @@ export function sampleWave(x: number, z: number, time: number, direction: 1 | -1
 
 /** Same field as the CPU. p is world (x,z); result is height, face, breaking, energy. */
 export const WAVE_GLSL = /* glsl */ `
+float reefCrest(float u, float t, float index) {
+  return -10.0 + t * 3.5 + index * 52.0 + .15 * u + 1.1 * sin(u * .14) + .26 * sin(u * .41);
+}
 vec4 waveInfo(vec2 p, float t, float direction) {
   float u = p.x * direction;
-  float center = -10.0 + t * 3.5 + 0.15 * u + sin(u * 0.055) * 0.65;
+  float center = reefCrest(u, t, 0.0);
   float index = floor((p.y - center + 26.0) / 52.0);
   float crestZ = center + index * 52.0;
   float face = p.y - crestZ;
   float shelf = smoothstep(-54.0, -24.0, crestZ) * (1.0 - smoothstep(38.0, 67.0, crestZ));
   float shoulder = smoothstep(-38.0, -22.0, u) * (1.0 - smoothstep(31.0, 55.0, u));
-  float amplitude = 2.8 * shelf * shoulder * (0.9 + 0.1 * cos(u * 0.045));
+  float peel = -20.0 + (crestZ + 10.0) * 0.72;
+  float peak = exp(-(u-peel)*(u-peel)/144.0);
+  float setHeight = .96 + .04*cos(index*1.72);
+  float amplitude = 2.8 * shelf * shoulder * setHeight * (.82+.20*peak+.045*cos(u*.28+index));
   float width = face < 0.0 ? 9.0 : 4.6;
-  float crest = exp(-pow(face / width, 2.0));
-  float trough = exp(-pow((face - 9.0) / 5.0, 2.0));
+  float crest = exp(-(face * face) / (width * width));
+  float trough = exp(-(face - 9.0) * (face - 9.0) / 25.0);
   float ripple = sin(u * 0.38 + p.y * 0.24 - t * 0.7) * 0.035
     + sin(u * 0.13 - p.y * 0.43 + t * 0.58) * 0.025;
   float height = amplitude * (crest - 0.13 * trough) + ripple;
-  float peel = -22.0 + (crestZ + 10.0) * 0.72;
   float breaking = (1.0 - smoothstep(peel - 3.0, peel + 3.0, u)) * shelf * shoulder;
-  float energy = amplitude / 2.8 * exp(-pow(face / 12.0, 2.0));
+  float energy = amplitude / 2.8 * exp(-face * face / 144.0);
   return vec4(height, face, breaking, energy);
 }
 float waveHeight(vec2 p, float t, float direction) {

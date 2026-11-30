@@ -1,4 +1,4 @@
-import { WAVE, clamp, sampleWave, crestPosition } from './waves.ts';
+import { WAVE, clamp, sampleWave, crestPosition, crestGradient } from './waves.ts';
 
 export type SurfMode = 'float' | 'paddle' | 'approach' | 'catch' | 'popup' | 'ride' | 'kickout' | 'recovery';
 export interface SurfInput {
@@ -58,10 +58,10 @@ export class SurfSimulation {
     this.previous = { ...this.state };
   }
 
-  private initialState(direction: 1 | -1): SurfState {
+  private initialState(direction: 1 | -1, time = 0): SurfState {
     const x = -10 * direction;
     return {
-      time: 0, x, y: sampleWave(x, 0, 0, direction).height + 0.12, z: 0,
+      time, x, y: sampleWave(x, 0, time, direction).height + 0.12, z: 0,
       vx: 0, vz: 0, yaw: 0, bank: 0, pitch: 0,
       mode: 'float', modeTime: 0, rideTime: 0, rideDistance: 0,
       totalDistance: 0, rides: 0, bestRide: 0, waveIndex: null,
@@ -78,7 +78,9 @@ export class SurfSimulation {
     const totalDistance = this.state.totalDistance;
     const lastRide = this.state.lastRide;
     const lastRideDistance = this.state.lastRideDistance;
-    this.state = { ...this.initialState(direction), rides, bestRide, totalDistance, lastRide, lastRideDistance };
+    const period = WAVE.spacing / WAVE.speed;
+    const nextSet = (Math.floor(this.state.time / period) + 1) * period;
+    this.state = { ...this.initialState(direction, nextSet), rides, bestRide, totalDistance, lastRide, lastRideDistance };
     this.previous = { ...this.state };
     this.accumulator = 0;
     this.missedTime = 0;
@@ -171,7 +173,7 @@ export class SurfSimulation {
       const whitewaterDrag = wave.breaking * Math.max(0, 1 - wave.face / 4) * 1.15;
       s.vx += (slopeForce * Math.sin(s.yaw) * 0.78 - s.vx * (0.68 + whitewaterDrag)) * dt;
       const faceTarget = clamp(4.1 - rail * direction * 3.1 + trim * 2.4, input.assist ? 1.9 : 0.7, input.assist ? 6.3 : 8.1);
-      const crestDx = direction * (WAVE.crestAngle + Math.cos(s.x * direction * 0.055) * 0.03575);
+      const crestDx = crestGradient(s.x,direction);
       const waveCarry = WAVE.speed + crestDx * s.vx;
       // Passive rail lift balances the downslope pull. Player trim shifts that balance.
       const railBalance = (faceTarget - wave.face) * (input.assist ? 1.8 : 1.3);

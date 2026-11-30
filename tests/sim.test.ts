@@ -200,3 +200,18 @@ test('extreme and invalid inputs cannot destabilize the clock or speed', () => {
     assert.ok(Number.isFinite(sim.state.y));
   }
 });
+
+test('the next set preserves the session and offers another catchable wave', () => {
+  const sim = riding();
+  sim.step({ ...idle, kickOut: true });
+  advance(sim, 4);
+  const completed = sim.state.rides;
+  const firstCrest = sampleWave(0, crestPosition(0, 0, 0), 0).height;
+  sim.reset();
+  assert.equal(sim.state.rides, completed);
+  const time = sim.state.time;
+  const nextCrest = sampleWave(0, crestPosition(0, time, -1), time).height;
+  assert.ok(Math.abs(firstCrest - nextCrest) > .03);
+  advance(sim, 7, paddling);
+  assert.equal(sim.state.mode, 'ride');
+});

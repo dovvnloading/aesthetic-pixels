@@ -1,182 +1,126 @@
 import * as THREE from 'three';
 import type { SurfState } from '../sim/surf.ts';
-import { createOcean } from './ocean.ts';
-import { createCoast } from './coast.ts';
-import { SurferVisual } from './surfer.ts';
-import { ART_DIRECTION, PALETTES, STUDIES, type LightMode, type StudyMode, type ArtPalette } from './art-direction.ts';
+import { createWhitewater } from './whitewater.ts';
+import { createWater } from './water.ts';
+import { createRider } from './rider.ts';
+import { createSpray } from './spray.ts';
+import { createGulls } from './wildlife.ts';
+import type { LightMode, StudyMode, Paintings } from './paint.ts';
 
 interface RenderOptions { intro?: boolean; reducedMotion?: boolean }
+const look = {
+  day:  { foam:[.96,.97,.87], glass:[.14,.66,.63], tint:[1,1,1] },
+  dusk: { foam:[1,.79,.69], glass:[.35,.40,.53], tint:[.96,.78,.76] },
+  moon: { foam:[.66,.83,.95], glass:[.10,.35,.48], tint:[.59,.67,.85] },
+};
+const ART_ASPECT=1672/941;
+const tangent=Math.tan(THREE.MathUtils.degToRad(37)/2);
+const smooth=(rate:number,dt:number)=>1-Math.exp(-rate*dt);
 
-/** A real 3D scene rendered on a stable, nearest-scaled pixel grid. */
+/** Perspective surf over a shared displaced reef, with a parallax coastal matte. */
 export class CoastalRenderer {
-  readonly renderer: THREE.WebGLRenderer;
-  readonly camera: THREE.OrthographicCamera;
-  readonly scene = new THREE.Scene();
-  private ocean: ReturnType<typeof createOcean>;
-  private coast: ReturnType<typeof createCoast>;
-  private surfer = new SurferVisual();
-  private sun: THREE.DirectionalLight;
-  private fill: THREE.HemisphereLight;
-  private target = new THREE.Vector3(-22, 0, 12);
-  private desired = new THREE.Vector3();
-  private cameraOffset = new THREE.Vector3();
-  private birds: THREE.Group[] = [];
-  private light: LightMode = 'day';
-  private study: StudyMode = 'a';
-  private angle: number = ART_DIRECTION.cameraAngleDegrees;
-  private viewAngle: number = ART_DIRECTION.cameraAngleDegrees;
-  private viewAzimuth = 0.25;
-  private viewHeight: number = ART_DIRECTION.worldHeight;
-  private zoom = 1;
-  private width = 1;
-  private height = 1;
-  private frame = 0;
-  private previousSimulationTime = Number.NaN;
-  private lastState:SurfState|null=null;
-  private lastOptions:RenderOptions={};
-  private disposed = false;
-  private hasRendered = false;
-  private resizeHandler = () => this.resize();
-
-  constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-    this.renderer.setPixelRatio(1);
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    // Only the coast casts shadow-map shadows. Cache that static map; the rider
-    // has a separate surface-aligned contact shadow that follows every frame.
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.needsUpdate = true;
-    this.scene.background = new THREE.Color(PALETTES.day.deep);
-    this.camera = new THREE.OrthographicCamera(-50,50,31,-31,0.5,350);
-    this.ocean = createOcean(PALETTES.day);this.scene.add(this.ocean);
-    this.coast = createCoast(PALETTES.day);this.scene.add(this.coast.group);
-    this.sun = new THREE.DirectionalLight(PALETTES.day.sun,PALETTES.day.light);
-    this.sun.position.set(-35,65,45);this.sun.target.position.set(-28,0,-14);this.scene.add(this.sun.target);
-    this.sun.castShadow=true;this.sun.shadow.mapSize.set(1536,1536);
-    this.sun.shadow.camera.left=-76;this.sun.shadow.camera.right=76;this.sun.shadow.camera.top=100;this.sun.shadow.camera.bottom=-85;
-    this.sun.shadow.camera.near=1;this.sun.shadow.camera.far=210;this.sun.shadow.bias=-0.0003;this.sun.shadow.normalBias=0.22;
-    this.scene.add(this.sun);
-    this.fill = new THREE.HemisphereLight(PALETTES.day.ambient,'#3f6052',1.25);this.scene.add(this.fill);
-    this.scene.add(this.surfer.group,this.surfer.shadow,this.surfer.spray);
-    this.makeBirds();
-    this.resize();window.addEventListener('resize',this.resizeHandler);
+  private renderer: THREE.WebGLRenderer;
+  private scene=new THREE.Scene();
+  private camera=new THREE.PerspectiveCamera(37,1,.3,430);
+  private lip:ReturnType<typeof createWhitewater>;
+  private sea:ReturnType<typeof createWater>;
+  private actor:ReturnType<typeof createRider>;
+  private spray=createSpray();
+  private gulls=createGulls();
+  private light:LightMode='day';
+  private study:StudyMode='a';
+  private width=1; private height=1; private zoom=1; private angle=38;
+  private anchor=new THREE.Vector2();
+  private desired=new THREE.Vector3();
+  private lookAt=new THREE.Vector3();
+  private focalHeight=0; private frames=0; private lastTime=NaN;
+  private lastState?:SurfState; private options:RenderOptions={};
+  private colors={foam:new THREE.Vector3(),glass:new THREE.Vector3(),tint:new THREE.Vector3()};
+  private previousNight=0;
+  constructor(private canvas:HTMLCanvasElement,private art:Paintings) {
+    this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+    this.renderer.setClearColor(0x598f9a);
+    this.lip=createWhitewater(art);this.sea=createWater(art);this.actor=createRider(art);
+    this.scene.add(this.sea.backdrop,this.sea.water,...this.lip.sheets,...this.gulls.birds,this.actor.reflection,this.actor.rider,this.spray.points);
+    this.setLight('day');this.resize();
   }
-
-  private makeBirds() {
-    const material=new THREE.MeshBasicMaterial({color:'#eee9ca',side:THREE.DoubleSide});
-    for(let i=0;i<4;i++) {
-      const bird=new THREE.Group();
-      for(const side of [-1,1]) {
-        const geometry=new THREE.BufferGeometry();
-        geometry.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,side*0.85,0.06,0.1,side*0.20,0,0.23],3));geometry.computeVertexNormals();
-        const wing=new THREE.Mesh(geometry,material);bird.add(wing);
-      }
-      this.birds.push(bird);this.scene.add(bird);
-    }
-  }
-
   resize() {
-    if(this.disposed)return;
-    const rect=this.canvas.getBoundingClientRect();
-    this.width=Math.max(1,Math.round(rect.width||window.innerWidth));
-    this.height=Math.max(1,Math.round(rect.height||window.innerHeight));
-    const scale=this.width>=680?ART_DIRECTION.desktopPixelScale:ART_DIRECTION.portraitPixelScale;
-    this.renderer.setSize(Math.ceil(this.width/scale),Math.ceil(this.height/scale),false);
-    this.updateProjection();
+    this.width=Math.max(1,this.canvas.clientWidth);this.height=Math.max(1,this.canvas.clientHeight);
+    const ratio=Math.min(devicePixelRatio||1,1.65,2300/this.width,1600/this.height);
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(this.width,this.height,false);
+    this.camera.aspect=this.width/this.height;
   }
-
-  private updateProjection() {
-    const aspect=this.width/this.height;
-    const height=this.viewHeight/this.zoom;
-    this.camera.left=-height*aspect/2;this.camera.right=height*aspect/2;
-    this.camera.top=height/2;this.camera.bottom=-height/2;
-    this.camera.updateProjectionMatrix();
-  }
-
-  setLight(mode: LightMode) { this.light=mode;this.applyPalette(); }
-  setStudy(mode: StudyMode) { this.study=mode;this.applyPalette(); }
-  setZoom(value: number) { this.zoom=Math.max(0.65,Math.min(1.65,value));this.updateProjection(); }
-  setCameraAngle(degrees: number) { this.angle=Math.max(30,Math.min(75,degrees)); }
-
-  private applyPalette() {
-    const palette:ArtPalette={...PALETTES[this.light],...(this.light==='day'?STUDIES[this.study]:{})};
-    const uniforms=this.ocean.material.uniforms;
-    for(const [key,value] of Object.entries({uDeep:palette.deep,uWater:palette.water,uShallow:palette.shallow,uFoam:palette.foam,uSand:palette.sand})) (uniforms[key].value as THREE.Color).set(value);
-    uniforms.uNight.value=this.light==='moon'?1:0;
-    this.sun.color.set(palette.sun);this.sun.intensity=palette.light;
-    this.fill.color.set(palette.ambient);this.fill.intensity=this.light==='moon'?.9:this.light==='dusk'?1.1:1.25;
-    this.coast.setPalette(palette);this.coast.setLight(this.light);this.scene.background=new THREE.Color(palette.deep);
-    this.renderer.toneMappingExposure=this.light==='moon'?0.84:1.08;
-  }
-
-  render(state: SurfState, dt: number, options: RenderOptions = {}) {
-    if(this.disposed)return;
-    this.lastState={...state};this.lastOptions={...options};
-    const delta=Math.min(Math.max(dt,0),0.1);
-    const portrait=this.width/this.height<0.8;
-    const smoothing=options.reducedMotion?1:1-Math.exp(-delta*2.1);
-    // The playable island is the hero: a low view into the settlement with
-    // the rider in the foreground. The narrow view looks along the shoreline.
-    const desiredHeight=portrait?76:ART_DIRECTION.worldHeight;
-    const desiredAngle=this.angle;
-    const desiredAzimuth=portrait?0.65:0.25;
-    if(!this.hasRendered){this.viewHeight=desiredHeight;this.viewAngle=desiredAngle;this.viewAzimuth=desiredAzimuth;}
-    else {
-      this.viewHeight+=(desiredHeight-this.viewHeight)*smoothing;
-      this.viewAngle+=(desiredAngle-this.viewAngle)*smoothing;
-      this.viewAzimuth+=(desiredAzimuth-this.viewAzimuth)*smoothing;
+  setLight(light:LightMode) {
+    const u=this.sea.uniforms;
+    if(light!==this.light){
+      u.coastA.value=u.lightMix.value>.5?u.coastB.value:u.coastA.value;
+      u.coastB.value=this.art[light];u.lightMix.value=0;
     }
-    this.updateProjection();
-    this.ocean.material.uniforms.uTime.value=state.time;
-    this.ocean.material.uniforms.uDirection.value=state.breakDirection;
-    const simulationDelta=Number.isFinite(this.previousSimulationTime)?Math.min(0.1,Math.max(0,state.time-this.previousSimulationTime)):0;
-    this.surfer.update(state,simulationDelta);
-    this.previousSimulationTime=state.time;
-    const cameraX=portrait?Math.max(state.x*.55-21.5,state.x-22):Math.max(-27,Math.min(4,state.x*.55-17.5));
-    this.desired.set(cameraX,0,state.z-12);
-    if(!this.hasRendered){this.target.copy(this.desired);this.hasRendered=true;}else this.target.lerp(this.desired,smoothing);
-    const elevation=this.viewAngle*Math.PI/180, distance=94, azimuth=this.viewAzimuth;
-    this.cameraOffset.set(Math.sin(azimuth)*Math.cos(elevation)*distance,Math.sin(elevation)*distance,Math.cos(azimuth)*Math.cos(elevation)*distance);
-    // A stationary world grid avoids subpixel camera creep on paused photographs.
-    this.camera.position.copy(this.target).add(this.cameraOffset);this.camera.lookAt(this.target);
-    // Keep a bounded mesh around the camera. Multiples of the 1.25 m cell size
-    // preserve exactly the same world-space vertices as the patch moves.
-    this.ocean.position.x=Math.round(this.target.x/5)*5;
-    this.ocean.position.z=Math.round(this.target.z/5)*5;
-    for(let i=0;i<this.birds.length;i++) {
-      const t=state.time*0.085+i*1.7;
-      const bird=this.birds[i];bird.position.set(-10+Math.sin(t)*26,11+i*0.6,-27+Math.cos(t)*19);bird.rotation.y=-t;
-      bird.children[0].rotation.z=Math.sin(state.time*2.7+i)*0.16;bird.children[1].rotation.z=-Math.sin(state.time*2.7+i)*0.16;
-    }
-    this.renderer.render(this.scene,this.camera);this.frame++;
+    this.light=light;const p=look[light];
+    this.colors.foam.fromArray(p.foam);this.colors.glass.fromArray(p.glass);this.colors.tint.fromArray(p.tint);
   }
-
-  capture(): string {
-    // Render and read in one synchronous turn; no persistent back buffer cost.
-    if(this.lastState)this.render(this.lastState,0,this.lastOptions);
-    const photograph=document.createElement('canvas');
-    const scale=Math.max(1,Math.round(this.width/this.canvas.width));
-    photograph.width=this.canvas.width*scale;photograph.height=this.canvas.height*scale;
-    const context=photograph.getContext('2d');
-    if(!context)throw new Error('Photograph export is unavailable.');
-    context.imageSmoothingEnabled=false;
-    context.drawImage(this.canvas,0,0,photograph.width,photograph.height);
-    return photograph.toDataURL('image/png');
+  setStudy(study:StudyMode){this.study=study;this.sea.uniforms.study.value=['a','b','c'].indexOf(study)}
+  setZoom(zoom:number){this.zoom=THREE.MathUtils.clamp(zoom,.65,1.65)}
+  setCameraAngle(angle:number){this.angle=THREE.MathUtils.clamp(angle,30,78)}
+  render(s:SurfState,dt:number,options:RenderOptions={}) {
+    this.lastState=s;this.options=options;
+    const reset=!Number.isFinite(this.lastTime)||s.time<this.lastTime-.03||s.time-this.lastTime>.28;
+    const delta=reset?-1:s.time-this.lastTime;
+    const advance=reset?1:smooth(2.8,delta>0?dt:0);
+    const u=this.sea.uniforms;
+    const portrait=this.width/this.height<.86;
+    const distance=portrait?23:20.5;
+    const azimuth=-.76*s.breakDirection;
+    const anchor=options.intro?(portrait?.44:.60):.5;
+    const left=(anchor-.5)*distance*2*tangent*this.camera.aspect;
+    const lead=options.reducedMotion?0:Math.min(s.vx*.14,.6);
+    const targetX=s.x-left*Math.cos(azimuth)+lead;
+    const targetZ=s.z+left*Math.sin(azimuth);
+    this.anchor.x+=(targetX-this.anchor.x)*advance;
+    this.anchor.y+=(targetZ-this.anchor.y)*advance;
+    const y=4.05+(this.angle-38)*.075+(options.reducedMotion?0:s.y*.27);
+    this.focalHeight+=(y-this.focalHeight)*advance;
+    this.desired.set(this.anchor.x+Math.sin(azimuth)*distance,this.focalHeight,this.anchor.y+Math.cos(azimuth)*distance);
+    this.lookAt.set(this.anchor.x,this.focalHeight,this.anchor.y);
+    this.camera.position.copy(this.desired);this.camera.lookAt(this.lookAt);
+    const aspect=this.camera.aspect;
+    const paintingZoom=Math.max(1,this.zoom);
+    const sx=Math.min(1,aspect/ART_ASPECT)/paintingZoom,sy=Math.min(1,ART_ASPECT/aspect)/paintingZoom;
+    // Keep the lighthouse in the portrait crop and sea level stable on ultrawide screens.
+    const pan=options.reducedMotion?0:.012*Math.tanh((s.x+10)/22);
+    const cx=THREE.MathUtils.clamp((1-sx)*(portrait?.81:.51)+pan,Math.min(0,1-sx),Math.max(0,1-sx));
+    const cy=(1-sy)*.45;
+    u.frame.value.set(sx,sy,cx,cy);
+    const horizon=(.449-cy)/sy;
+    this.camera.zoom=this.zoom;this.camera.updateProjectionMatrix();
+    this.camera.projectionMatrix.elements[9]=horizon*2-1;
+    this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
+    this.sea.water.position.set(Math.round(s.x/8)*8,0,Math.round(s.z/8)*8);
+    u.viewport.value.set(this.canvas.width,this.canvas.height);
+    u.time.value=s.time;u.direction.value=s.breakDirection;
+    u.rider.value.set(s.x,s.z);u.heading.value.set(Math.sin(s.yaw),Math.cos(s.yaw));
+    u.strength.value=s.mode==='ride'?1:.45;
+    const blend=reset?1:smooth(5,dt);
+    u.lightMix.value=Math.min(1,u.lightMix.value+(reset?1:dt*1.7));
+    u.foamColor.value.lerp(this.colors.foam,blend);u.glassColor.value.lerp(this.colors.glass,blend);
+    this.actor.uniforms.tint.value.lerp(this.colors.tint,blend);
+    this.actor.update(s);this.spray.update(s,delta,this.canvas.height);
+    this.spray.color.value.copy(u.foamColor.value);
+    this.previousNight+=((this.light==='moon'?1:0)-this.previousNight)*blend;
+    u.night.value=this.previousNight;
+    this.lip.update(s,u.foamColor.value);
+    this.camera.updateMatrixWorld();
+    this.gulls.update(s.time,this.previousNight,this.camera,u.frame.value);
+    this.renderer.render(this.scene,this.camera);this.frames++;this.lastTime=s.time;
   }
-
+  capture(){
+    if(this.lastState)this.render(this.lastState,0,this.options);
+    return this.canvas.toDataURL('image/png');
+  }
   getStats() {
     const info=this.renderer.info;
-    return {frames:this.frame,drawCalls:info.render.calls,triangles:info.render.triangles,geometries:info.memory.geometries,textures:info.memory.textures,width:this.canvas.width,height:this.canvas.height,pixelScale:this.width/this.canvas.width,cameraAngle:this.viewAngle,zoom:this.zoom,light:this.light,study:this.study};
-  }
-
-  dispose() {
-    if(this.disposed)return;this.disposed=true;window.removeEventListener('resize',this.resizeHandler);
-    const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();
-    this.scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}});
-    geometries.forEach(g=>g.dispose());materials.forEach(m=>{(m as THREE.MeshStandardMaterial).map?.dispose();m.dispose();});this.sun.shadow.map?.dispose();this.renderer.dispose();
+    return {frames:this.frames,drawCalls:info.render.calls,triangles:info.render.triangles,geometries:info.memory.geometries,
+      textures:info.memory.textures,width:this.canvas.width,height:this.canvas.height,cameraAngle:this.angle,zoom:this.zoom,light:this.light,study:this.study};
   }
 }

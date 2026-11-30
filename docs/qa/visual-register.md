@@ -1,32 +1,33 @@
-# AFTERTIDE — verification notes
+# Plover Point verification
 
-## Scope
+## Gameplay captures
 
-One authored, replayable surf break with mirrored wave directions. The original prototype and AGPL license are preserved. The game opens directly into play; `?shore=1` opens its optional resting menu.
+The screenshots and recordings below come from the running WebGL game. The source and captures ship together in this revision.
 
-## Automated checks
+| Scene | Capture |
+| --- | --- |
+| Shore | [Desktop](plover-point/shore.jpg) · [Portrait](plover-point/portrait-shore.jpg) |
+| Seated lineup | [Desktop](plover-point/lineup.jpg) · [Portrait](plover-point/portrait-lineup.jpg) |
+| Paddle | [Prone pose](plover-point/paddle.jpg) |
+| Matched ride | [Daylight](plover-point/day.jpg) · [Sunset](plover-point/dusk.jpg) · [Moonlight](plover-point/moon.jpg) |
+| Complete rides | [Right-hand break](plover-point/right-ride.webm) · [Left-hand break](plover-point/left-ride.webm) |
+| Previous build | [Island renderer](captures/game-redesign-ride.jpg) |
 
-`npm test` runs 25 behavior tests covering moving-wave propagation, catch timing, board contact, carving and momentum, kick-out, broken-lip recovery, mirrored breaks, fixed-step consistency at 30/60/144 Hz, finite boundaries, invalid inputs, corrupt preferences, and prototype preservation.
+## Visual corrections
 
-`npm run build` type-checks and builds the production application. [GitHub Actions](https://github.com/dovvnloading/aesthetic-pixels/actions/workflows/verify.yml) repeats the tests and production build in a fresh checkout for every pushed source revision.
+| Observation | Change | Check |
+| --- | --- | --- |
+| The seated illustration ended at the shorts and read as a missing lower body. | Replaced the entire idle and recovery pose. One leg extends along the deck, the other knee bends, and both feet are visible. The seated projection keeps enough width to read the limbs. | Fixed tick 0 at 1440 × 900 and 390 × 844. Recovery at the end of both recordings. |
+| A portrait control hint covered the seated rider and the menu extended beyond the edge. | Moved the hint below the board and session state above it. Condensed the lighting control during play. | Inspected portrait lineup capture with touch controls visible. |
+| Texture projection produced stretched vertical marks on steep faces. | Limited projected refraction and added world-space painted surface detail. The lip geometry follows the reef's changing crest. | Compared the initial and revised daylight ride, then reviewed the moving sequence. |
+| The board covered parts of the standing rider's feet. | Changed the rider mesh to follow longitudinal wave samples while preserving the artwork's vertical order. | Inspected both planted feet during mid-ride. |
 
-`npm run replay` generates `ride-trace.json`: exact inputs, source hashes, state transitions and trajectories. It is simulation evidence, not a gameplay video. The right and mirrored left scripts complete paddle → catch → pop-up → linked turns → kick-out → recovery → float, with identical mirrored outcomes.
+## Executed checks
 
-## Browser evidence and limits
+- The 60 Hz simulation tests cover catch timing, paddle power, rail turns, recovery, mirrored directions, framerate independence and the next wave set. The full suite also exercises preferences and prototype preservation.
+- Both deterministic recorded routes contain a catch, a pop-up, two steering reversals, a kick-out, recovery and a return to the lineup. The recorded scripts each completed one ride. The corresponding simulation trace measured 27.59 m down the line.
+- Playwright opened the self-contained production HTML directly from disk with networking disabled. The desktop path exercised actual keyboard controls, audio activation, lighting and settings persistence, pause, photo export and Drift.
+- Chromium's touch emulation at 390 × 844 exercised the hold-to-paddle button, a catch, and a tap-to-exit. Hardware touch devices, Safari, Firefox and physical gamepads still require separate testing.
+- A 1280 × 720 desktop capture run measured a median frame interval of 16.7 ms and a 95th percentile of 16.8 ms on this host. These values describe the recorded run.
 
-### Current game redesign
-
-The private deployment serves source revision `bf9fe75d9308b96dbd2a17f0d9d13f2a1b858846`. Its [GitHub Actions run passed](https://github.com/dovvnloading/aesthetic-pixels/actions/runs/46426817378).
-
-- [Default daylight gameplay](captures/game-redesign.jpg): immediate entry on the board, island settlement, jetty, compact HUD, and paddle prompt.
-- [Riding view](captures/game-redesign-ride.jpg): the real game frozen at simulation tick 480, showing the standing rider and steer/trim controls.
-
-The redesigned game loaded in connected Chrome without reported console errors or warnings. Opening the game menu and changing the saved light preference to Daylight were exercised. These are actual browser captures of the deployed canvas and interface; no image mockup was substituted for gameplay.
-
-### Earlier interaction checks
-
-Earlier Chrome sessions exercised start, paddling, pause/resume focus, lineup reset, persistent settings, lighting, photo mode and the responsive controls. Actual canvas recordings completed 840 simulation ticks in both directions and returned to float after one ride. The Browser connector cannot download blob URLs and explicitly denied the portable data-URL alternative under its HTTP/HTTPS-only policy. No downloaded video artifact is claimed and no retrieval workaround was attempted.
-
-Still captures other than `game-redesign*.jpg` belong to the previous visual iteration. The current game presentation replaces that title screen, HUD and coast composition. Tests of the surf model are useful behavioral checks; they do not establish artistic quality.
-
-Physical iOS/Android, Safari/Firefox, a physical gamepad, physical audio listening, completed image/video file transfers, long interactive sessions and representative GPU performance have not been certified. The connected browser's irregular remote timing is not a hardware benchmark.
+Reproduce with `npm test`, `npm run replay`, `npm run build`, and `npm run review -- --record`. The browser review reports console and shader errors as failures.
