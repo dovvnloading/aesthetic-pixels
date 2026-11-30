@@ -17,7 +17,7 @@ export const STUDIES: Record<StudyMode, Partial<ArtPalette>> = {
   c: { deep: '#4b5d77', water: '#759b9d', shallow: '#c5d4b6', foam: '#ffe3bc', sand: '#e7c59c', sun: '#ffd2a0', ambient: '#c6bdc4' },
 };
 export const ART_DIRECTION = {
-  name: 'Sun-washed coastal diorama', seed: 719, cameraAngleDegrees: 57,
+  name: 'Sun-washed coastal diorama', seed: 719, cameraAngleDegrees: 55,
   worldHeight: 62, desktopPixelScale: 2, portraitPixelScale: 1,
   coast: [
     [-85, -100], [-27, -100], [-27, -66], [-30, -53],

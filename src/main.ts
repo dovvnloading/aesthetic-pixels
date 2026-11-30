@@ -2,6 +2,7 @@ import '../style.css';
 import { SurfSimulation, type SurfInput, type SurfState } from './sim/surf.ts';
 import { CoastalRenderer } from './render/renderer.ts';
 import { OceanAudio } from './audio/ambience.ts';
+import { SurfLab } from './qa/lab.ts';
 import { PREFERENCE_KEY, readPreferences, type Light } from './preferences.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id:string) => {
@@ -30,9 +31,10 @@ function boot(){
  let captureFrozen=false,soundEnabled=false,toastTimer=0;
  let loopFrame=0,last=performance.now(),uiTimer=0,introReturnTimer=0;
  let previousMode=sim.state.mode;
- let pointerId:number|null=null,pointerOrigin=0,pointerSteer=0,pointerPaddle=false;
+ let pointerId:number|null=null,pointerOrigin=0,pointerOriginY=0,pointerSteer=0,pointerTrim=0,pointerPaddle=false;
  let touchLeft=false,touchRight=false,touchPaddle=false;
  const keys=new Set<string>(),frameTimes:number[]=[];
+ let surfLab:SurfLab|undefined;
  const coarse=matchMedia('(pointer: coarse)');
  const lineupButton=document.createElement('button');
  lineupButton.id='lineup-action';lineupButton.className='lineup-action';
@@ -44,7 +46,7 @@ function boot(){
   window.clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>node.hidden=true,3600);
  }
  function clearInput(){
-  keys.clear();pointerId=null;pointerSteer=0;pointerPaddle=false;
+  keys.clear();pointerId=null;pointerSteer=0;pointerTrim=0;pointerPaddle=false;
   touchLeft=touchRight=touchPaddle=false;
   document.querySelectorAll('.is-held').forEach(b=>b.classList.remove('is-held'));
  }
@@ -91,7 +93,7 @@ function boot(){
   if(announce)toast(value?'We’ll follow the swell. You can just be here.':'The next line is yours.');
  }
  function enterWater(drift=false){
-  started=true;captureFrozen=false;sessionSeconds=0;
+  surfLab?.cancel(false);started=true;captureFrozen=false;sessionSeconds=0;
   sim=new SurfSimulation(preferences.direction);clearInput();setDrifting(drift,false);
   el('intro').hidden=true;el('play-heading').hidden=false;el('pause').hidden=false;
   document.body.classList.add('is-playing');
@@ -99,10 +101,12 @@ function boot(){
   updateUi();canvas.focus({preventScroll:true});
  }
  function returnToLineup(announce=true){
-  if(transitioning)return;closeDialog();clearInput();transitioning=true;
+  if(transitioning)return;surfLab?.cancel(false);captureFrozen=false;closeDialog();clearInput();transitioning=true;
   document.body.classList.add('is-transitioning');
   window.setTimeout(()=>{
-   sim.reset(preferences.direction);introReturnTimer=0;previousMode=sim.state.mode;
+   sim.reset(preferences.direction);
+   if(!started)for(let i=0;i<384;i++)sim.step({steer:Math.sin(i/60*.52)*.16*preferences.direction,paddle:true,trim:0,kickOut:false,assist:true},1/60);
+   introReturnTimer=0;previousMode=sim.state.mode;
    renderer.setZoom(1);updateUi();
    window.setTimeout(()=>{
     document.body.classList.remove('is-transitioning');transitioning=false;last=performance.now();
@@ -111,7 +115,7 @@ function boot(){
   },preferences.reducedMotion?0:300);
  }
  function returnToShore(){
-  closeDialog();started=false;captureFrozen=false;setDrifting(false,false);
+  surfLab?.cancel(false);closeDialog();started=false;captureFrozen=false;setDrifting(false,false);
   clearInput();sim.reset(preferences.direction);document.body.classList.remove('is-playing');
   el('intro').hidden=false;el('play-heading').hidden=true;el('pause').hidden=true;
   el('ride-note').hidden=true;el('start').focus();updateUi();
@@ -174,7 +178,7 @@ function boot(){
   if(key==='escape'){
    e.preventDefault();if(photo)leavePhoto();else if(activeDialog)closeDialog();else if(started)openDialog('pause-dialog');return;
   }
-  if(isField(e.target))return;
+  if(e.ctrlKey||e.metaKey||e.altKey||isField(e.target))return;
   if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(key)&&started)e.preventDefault();
   keys.add(key);if(e.repeat)return;
   if(key==='p')photo?leavePhoto():enterPhoto();
@@ -187,14 +191,14 @@ function boot(){
  document.addEventListener('visibilitychange',()=>{clearInput();audio.pause(isPaused());last=performance.now()});
  canvas.addEventListener('pointerdown',e=>{
   if(!started||isPaused())return;
-  pointerId=e.pointerId;pointerOrigin=e.clientX;pointerPaddle=true;
+  pointerId=e.pointerId;pointerOrigin=e.clientX;pointerOriginY=e.clientY;pointerPaddle=true;
   canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});
  });
  canvas.addEventListener('pointermove',e=>{
-  if(e.pointerId===pointerId)pointerSteer=Math.max(-1,Math.min(1,(e.clientX-pointerOrigin)/90));
+  if(e.pointerId===pointerId){pointerSteer=Math.max(-1,Math.min(1,(e.clientX-pointerOrigin)/90));pointerTrim=Math.max(-1,Math.min(1,(e.clientY-pointerOriginY)/90));}
  });
  const releasePointer=(e:PointerEvent)=>{
-  if(e.pointerId===pointerId){pointerId=null;pointerSteer=0;pointerPaddle=false}
+  if(e.pointerId===pointerId){pointerId=null;pointerSteer=0;pointerTrim=0;pointerPaddle=false}
  };
  canvas.addEventListener('pointerup',releasePointer);canvas.addEventListener('pointercancel',releasePointer);
  function bindHold(id:string,assign:(held:boolean)=>void){
@@ -202,13 +206,20 @@ function boot(){
   b.addEventListener('pointerdown',e=>{e.preventDefault();assign(true);b.classList.add('is-held');b.setPointerCapture(e.pointerId)});
   const release=()=>{assign(false);b.classList.remove('is-held')};
   b.addEventListener('pointerup',release);b.addEventListener('pointercancel',release);b.addEventListener('lostpointercapture',release);
+  b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();assign(true);b.classList.add('is-held')}});
+  b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();release()}});
+  b.addEventListener('blur',release);
  }
  bindHold('touch-left',v=>touchLeft=v);bindHold('touch-right',v=>touchRight=v);bindHold('touch-paddle',v=>touchPaddle=v);
  window.addEventListener('resize',()=>{renderer.resize();updateUi()});
  coarse.addEventListener('change',updateUi);
+ document.querySelectorAll<HTMLElement>('.ocean-dock button').forEach(button=>button.addEventListener('click',event=>{
+  if(event.detail>0&&started&&!activeDialog&&!photo)canvas.focus({preventScroll:true});
+ }));
  function readInput():SurfInput{
   const s=sim.state;let padSteer=0,padTrim=0,padPaddle=false,padExit=false;
-  const pad=navigator.getGamepads?.().find(p=>p?.connected);
+  let pad:Gamepad|null|undefined;
+  try{pad=navigator.getGamepads?.().find(p=>p?.connected)}catch{/* An embedding may disable gamepad access. */}
   if(pad){
    padSteer=Math.abs(pad.axes[0]??0)>.13?pad.axes[0]:0;padTrim=Math.abs(pad.axes[1]??0)>.13?pad.axes[1]:0;
    padPaddle=!!pad.buttons[0]?.pressed;padExit=!!pad.buttons[1]?.pressed;
@@ -219,27 +230,28 @@ function boot(){
   const riding=['catch','popup','ride'].includes(s.mode);
   const trim=riding?Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup')):-(keys.has('s')||keys.has('arrowdown')?1:0);
   if(!started||drifting)return{steer:Math.sin(s.rideTime*.52)*.16*s.breakDirection,paddle:true,trim:0,kickOut:false,assist:true};
-  return{steer:Math.max(-1,Math.min(1,Number(right)-Number(left)+pointerSteer+padSteer)),paddle,trim:Math.max(-1,Math.min(1,trim+padTrim)),kickOut:keys.has('e')||padExit,assist:preferences.assist&&(paddle||riding)};
+  return{steer:Math.max(-1,Math.min(1,Number(right)-Number(left)+pointerSteer+padSteer)),paddle,trim:Math.max(-1,Math.min(1,trim+padTrim+pointerTrim+(riding && touchPaddle ? 0.4 : 0))),kickOut:keys.has('e')||padExit,assist:preferences.assist&&(paddle||riding)};
  }
  function updateUi(){
-  const s=sim.state;
+  const s=sim.state,touchLayout=coarse.matches||innerWidth<=700;
   const names={float:'Between the waves.',paddle:'A little closer.',approach:'Here comes your wave.',catch:'The ocean has you.',popup:'Find your feet.',ride:'Right where you belong.',kickout:'Let it go.',recovery:'Take your time.'};
   el('state-label').textContent=names[s.mode];
   el('session-eyebrow').textContent=drifting?'LET THE OCEAN LEAD':s.mode==='ride'?'IN THE FLOW':'YOUR OWN PACE';
   el('footer-subtitle').textContent=drifting?'The tide knows the way.':started?'No finish line. No hurry.':'Slow days. Good waves.';
-  el('control-hint').hidden=!started||coarse.matches||!preferences.hints||drifting;
-  el('touch-controls').hidden=!started||!coarse.matches||drifting;
+  el('control-hint').hidden=!started||touchLayout||!preferences.hints||drifting;
+  el('touch-controls').hidden=!started||!touchLayout||drifting;
   const returnReady=s.atBoundary||(s.mode==='float'&&s.z>20);
   lineupButton.hidden=!returnReady;
   el('surf-prompt').hidden=!started||(!preferences.hints&&!returnReady)||drifting;
   el('prompt-text').textContent=returnReady?'A lovely ride. Shall we go again?':({
-   float:coarse.matches?'Hold Paddle to meet the next swell.':'Hold Space to paddle into the next swell.',
+   float:touchLayout?'Hold Paddle to meet the next swell.':'Hold Space to paddle into the next swell.',
    paddle:'Easy strokes. Let the swell come to you.',approach:'Keep paddling. This one is yours.',
    catch:'There it is. Let the wave lift you.',popup:'Take your time. Find your balance.',
-   ride:coarse.matches?'Drag to carve. The wave will carry you.':'A / D to carve. W / S to find your line. E to let go.',
+   ride:touchLayout?'Drag to carve. The wave will carry you.':'A / D to carve. W / S to find your line. E to let go.',
    kickout:'A little breath between the waves.',recovery:'Nothing lost. There is always another wave.',
   }[s.mode]);
-  el('touch-exit').textContent=returnReady?'Paddle out':'Exit wave';
+  el('touch-exit').querySelector('span')!.textContent=returnReady?'PADDLE OUT':'LEAVE WAVE';
+  el('touch-paddle').querySelector('span')!.textContent=s.mode==='ride'?'TRIM':'PADDLE';
   if(lab){
    const sorted=[...frameTimes].sort((a,b)=>a-b);
    el('lab-output').hidden=false;
@@ -258,7 +270,8 @@ function boot(){
   const dt=Math.min(.1,elapsed/1000);
   if(elapsed>0&&elapsed<500){frameTimes.push(elapsed);if(frameTimes.length>300)frameTimes.shift()}
   if(!isPaused()){
-   sim.step(readInput(),dt);if(started)sessionSeconds+=dt;
+   if(surfLab?.active)surfLab.advance(dt);else sim.step(readInput(),started?dt:dt*.2);if(started)sessionSeconds+=dt;
+   if(!started&&sim.state.time>=8.8)returnToLineup(false);
    if((!started||drifting)&&sim.state.mode==='recovery'&&sim.state.modeTime>1.8)returnToLineup(false);
    if((!started||drifting)&&(sim.state.atBoundary||(sim.state.mode==='float'&&sim.state.z>20))){
     introReturnTimer+=dt;if(introReturnTimer>3.2)returnToLineup(false);
@@ -285,11 +298,15 @@ function boot(){
  const ticks=tickParam!==null&&Number.isFinite(Number(tickParam))?Math.max(0,Math.min(36000,Math.floor(Number(tickParam)))):started?0:420;
  for(let i=0;i<ticks;i++)sim.step({steer:Math.sin(i/60*.52)*.16*preferences.direction,paddle:true,trim:0,kickOut:false,assist:true},1/60);
  if(tickParam!==null)captureFrozen=true;
- if(params.get('clean')==='1'){photo=true;document.body.classList.add('is-photo');el('photo-panel').hidden=true}
+ if(params.get('clean')==='1'){photo=true;document.body.classList.add('is-photo','is-capture');el('photo-panel').hidden=true}
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();transitioning=true;audio.pause(true);toast('The tide is resting while the graphics recover.')});
  canvas.addEventListener('webglcontextrestored',()=>location.reload());
- window.addEventListener('pagehide',()=>{cancelAnimationFrame(loopFrame);audio.pause(true)});
+ window.addEventListener('pagehide',()=>{cancelAnimationFrame(loopFrame);surfLab?.cancel(false);audio.pause(true)});
  window.addEventListener('pageshow',e=>{if(e.persisted){last=performance.now();loopFrame=requestAnimationFrame(animate)}});
+ if(lab)surfLab=new SurfLab(canvas,{
+  begin:direction=>{preferences.direction=direction;enterWater(false);applyComfort();return sim},
+  complete:()=>{captureFrozen=true;audio.pause(true);updateUi()},
+ });
  updateUi();document.body.dataset.ready='true';loopFrame=requestAnimationFrame(animate);
 }
 boot();

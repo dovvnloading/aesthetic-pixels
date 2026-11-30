@@ -29,13 +29,13 @@ export class SurferVisual {
 
   constructor() {
     this.group.name = 'Articulated surfer and longboard';
-    const skin = new THREE.MeshStandardMaterial({ color: '#b97c4f', roughness: 1, flatShading: true });
-    const shirt = new THREE.MeshStandardMaterial({ color: '#fff4cf', roughness: 1, flatShading: true });
-    const shorts = new THREE.MeshStandardMaterial({ color: '#314b55', roughness: 1, flatShading: true });
+    const skin = new THREE.MeshStandardMaterial({ color: '#ce956c', roughness: 1, flatShading: true });
+    const shirt = new THREE.MeshStandardMaterial({ color: '#263e4a', roughness: 1, flatShading: true });
+    const shorts = new THREE.MeshStandardMaterial({ color: '#3b6b68', roughness: 1, flatShading: true });
     const hair = new THREE.MeshStandardMaterial({ color: '#3e362d', roughness: 1, flatShading: true });
-    const orange = new THREE.MeshStandardMaterial({ color: '#e8a45d', roughness: 0.75, flatShading: true });
+    const orange = new THREE.MeshStandardMaterial({ color: '#e7ac6b', roughness: 0.75, flatShading: true });
     const rail = new THREE.MeshStandardMaterial({ color: '#f9dfab', roughness: 0.8, flatShading: true });
-    const stripe = new THREE.MeshStandardMaterial({ color: '#a55e43', roughness: 0.9 });
+    const stripe = new THREE.MeshStandardMaterial({ color: '#ad503c', roughness: 0.9 });
     const shape = new THREE.Shape();
     shape.moveTo(0,-1.98); shape.bezierCurveTo(0.42,-1.85,0.62,-0.75,0.5,0.65);
     shape.quadraticCurveTo(0.45,1.36,0.29,1.62); shape.lineTo(-0.29,1.62);
@@ -43,15 +43,15 @@ export class SurferVisual {
     const boardGeometry = new THREE.ExtrudeGeometry(shape,{ depth: 0.13, bevelEnabled: true, bevelSegments: 1, bevelSize: 0.055, bevelThickness: 0.045, steps: 1, curveSegments: 8 });
     boardGeometry.rotateX(-Math.PI/2);
     const board = new THREE.Mesh(boardGeometry,[orange,rail]); board.castShadow=true; board.receiveShadow=true; this.group.add(board);
-    const boardStripe = new THREE.Mesh(new THREE.BoxGeometry(0.085,0.015,3.25),stripe);
+    const boardStripe = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.015,3.25),stripe);
     boardStripe.position.set(0,0.185,0.10); this.group.add(boardStripe);
     const railPin = new THREE.Mesh(new THREE.BoxGeometry(0.017,0.016,2.4),rail); railPin.position.set(0.32,0.186,0.0); this.group.add(railPin);
     const deckpad = new THREE.Mesh(new THREE.BoxGeometry(0.49,0.02,0.43),rail); deckpad.position.set(0,0.187,-1.02);this.group.add(deckpad);
-    this.torso = new THREE.Mesh(new THREE.BoxGeometry(0.61,0.65,0.37),shirt); this.group.add(this.torso);
+    this.torso = new THREE.Mesh(new THREE.BoxGeometry(0.66,0.76,0.39),shirt); this.group.add(this.torso);
     this.shorts = new THREE.Mesh(new THREE.BoxGeometry(0.53,0.27,0.36),shorts);this.group.add(this.shorts);
     this.head=new THREE.Group();
-    const face=new THREE.Mesh(new THREE.SphereGeometry(0.25,7,5),skin);face.scale.set(0.89,1.05,0.95);this.head.add(face);
-    const hairCap=new THREE.Mesh(new THREE.SphereGeometry(0.255,7,4,0,Math.PI*2,0,Math.PI*0.64),hair);hairCap.position.y=0.065;this.head.add(hairCap);
+    const face=new THREE.Mesh(new THREE.SphereGeometry(0.285,7,5),skin);face.scale.set(0.89,1.05,0.95);this.head.add(face);
+    const hairCap=new THREE.Mesh(new THREE.SphereGeometry(0.29,7,4,0,Math.PI*2,0,Math.PI*0.64),hair);hairCap.position.y=0.065;this.head.add(hairCap);
     const nose=new THREE.Mesh(new THREE.BoxGeometry(0.085,0.09,0.09),skin);nose.position.set(0,-0.01,0.23);this.head.add(nose);
     this.group.add(this.head);
     for(let i=0;i<4;i++) {
@@ -62,7 +62,8 @@ export class SurferVisual {
       const hand=new THREE.Mesh(new THREE.IcosahedronGeometry(0.11,0),skin);this.hands.push(hand);this.group.add(hand);
       const foot=new THREE.Mesh(new THREE.BoxGeometry(0.20,0.11,0.39),skin);this.feet.push(foot);this.group.add(foot);
     }
-    this.group.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.receiveShadow=true;}});
+    this.group.scale.setScalar(1.35);
+    this.group.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=false;o.receiveShadow=true;}});
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(1,18),new THREE.MeshBasicMaterial({ color:'#174e53',transparent:true,opacity:0.28,depthWrite:false,side:THREE.DoubleSide }));
     this.shadow.geometry.rotateX(-Math.PI/2); this.shadow.renderOrder=1;
     this.spray=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.15,0),new THREE.MeshBasicMaterial({color:'#f5edcd',transparent:true,opacity:0.78,depthWrite:false}),this.particles.length);
@@ -87,30 +88,30 @@ export class SurferVisual {
     this.bankRotation.setFromAxisAngle(new THREE.Vector3(0,0,1),s.bank*0.55);this.group.quaternion.multiply(this.bankRotation);
     const standing = s.mode==='ride' ? 1 : s.mode==='popup' ? Math.min(1,s.modeTime/0.82) : s.mode==='kickout' ? Math.max(0,1-s.modeTime/0.8) : 0;
     const k=standing*standing*(3-2*standing), inverse=1-k;
-    const bend=0.13+Math.min(0.18,Math.abs(s.bank)*0.25);
+    const bend=0.10+Math.min(0.18,Math.abs(s.bank)*0.25);
     const sway=Math.sin(s.time*1.8)*0.025;
-    this.torso.position.set(s.bank*0.15*k,0.47*inverse+(1.28-bend)*k,0.20*inverse+0.04*k);
+    this.torso.position.set(s.bank*0.15*k,0.47*inverse+(1.47-bend)*k,0.20*inverse+0.04*k);
     this.torso.rotation.set(Math.PI/2*inverse+0.10*k,0.38*k,-s.bank*0.12*k);
-    this.shorts.position.set(-0.04*k,0.43*inverse+(0.90-bend)*k,-0.18*inverse-0.04*k);
+    this.shorts.position.set(-0.04*k,0.43*inverse+(1.03-bend)*k,-0.18*inverse-0.04*k);
     this.shorts.rotation.set(Math.PI/2*inverse,0.35*k,0);
-    this.head.position.set(s.bank*0.19*k,0.62*inverse+(1.81-bend+sway)*k,0.81*inverse+0.08*k);
+    this.head.position.set(s.bank*0.19*k,0.62*inverse+(2.06-bend+sway)*k,0.81*inverse+0.12*k);
     this.head.rotation.set(-0.12*inverse,0.40*k,0);
     const mix=(a:Point,b:Point):Point=>[a[0]*inverse+b[0]*k,a[1]*inverse+b[1]*k,a[2]*inverse+b[2]*k];
     for(let i=0;i<2;i++) {
       const side=i?1:-1;
       const stroke=Math.sin(s.time*5.7+i*Math.PI)*(s.mode==='paddle'||s.mode==='approach'||s.mode==='catch'?1:0.13);
-      const shoulder=mix([side*0.30,0.49,0.50],[side*0.28+s.bank*0.15,1.45-bend,0.02]);
-      const elbow=mix([side*(0.55+stroke*0.10),0.25+Math.max(0,-stroke)*0.14,0.43+stroke*0.43],[side*0.59+s.bank*0.10,1.13-bend,side*0.36]);
-      const wrist=mix([side*(0.67+stroke*0.08),0.18,0.08+stroke*0.79],[side*0.82+s.bank*0.1,1.12-bend,side*0.56+0.11]);
+      const shoulder=mix([side*0.30,0.49,0.50],[side*0.32+s.bank*0.15,1.68-bend,0.02]);
+      const elbow=mix([side*(0.55+stroke*0.10),0.25+Math.max(0,-stroke)*0.14,0.43+stroke*0.43],[side*0.72+s.bank*0.10,1.42-bend,side*0.39]);
+      const wrist=mix([side*(0.67+stroke*0.08),0.18,0.08+stroke*0.79],[side*1.02+s.bank*0.1,1.48-bend+(side<0?0.13:0),side*0.63+0.14]);
       this.limb(this.arms[i*2],shoulder,elbow);this.limb(this.arms[i*2+1],elbow,wrist);this.hands[i].position.set(...wrist);
-      const hip=mix([side*0.16,0.43,-0.28],[side*0.18,0.88-bend,-0.04]);
-      const knee=mix([side*0.17,0.29,-0.77],[side*0.33,0.57-bend*0.35,side*0.37+0.06]);
+      const hip=mix([side*0.16,0.43,-0.28],[side*0.19,1.02-bend,-0.04]);
+      const knee=mix([side*0.17,0.29,-0.77],[side*0.40,0.64-bend*0.35,side*0.37+0.10]);
       const ankle=mix([side*0.16,0.27,-1.22],[side*0.25,0.29,side*0.63]);
       this.limb(this.legs[i*2],hip,knee);this.limb(this.legs[i*2+1],knee,ankle);
       this.feet[i].position.set(...ankle);this.feet[i].rotation.y=(side<0?0.65:0.85)*k;
     }
     this.shadow.position.set(s.x+0.32,water.height+0.028,s.z+0.16);
-    this.shadow.quaternion.setFromUnitVectors(UP,this.normal).multiply(this.yawRotation);this.shadow.scale.set(0.65,1,2.0);
+    this.shadow.quaternion.setFromUnitVectors(UP,this.normal).multiply(this.yawRotation);this.shadow.scale.set(0.85,1,2.6);
     this.updateSpray(s,dt);
   }
 
@@ -123,8 +124,8 @@ export class SurferVisual {
       const p=this.particles[this.particleIndex++%this.particles.length];
       const side=(this.particleIndex%2?1:-1), bankSide=s.bank===0?side:-Math.sign(s.bank);
       const angle=s.time*43.12+this.particleIndex*2.3;
-      p.x=s.x-Math.sin(s.yaw)*1.22+Math.cos(s.yaw)*side*0.36;
-      p.z=s.z-Math.cos(s.yaw)*1.22-Math.sin(s.yaw)*side*0.36;
+      p.x=s.x-Math.sin(s.yaw)*1.65+Math.cos(s.yaw)*side*0.48;
+      p.z=s.z-Math.cos(s.yaw)*1.65-Math.sin(s.yaw)*side*0.48;
       p.y=0.05;p.age=0;p.maxAge=0.7+(Math.sin(angle)*0.5+0.5)*1.3;p.size=0.45+Math.min(speed,8)*0.075;
       const spray=riding?Math.abs(s.bank)*3:0.5;
       p.vx=Math.cos(s.yaw)*bankSide*spray-Math.sin(s.yaw)*0.4;p.vz=-Math.sin(s.yaw)*bankSide*spray-Math.cos(s.yaw)*0.4;p.vy=spray*0.48+0.22;

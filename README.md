@@ -1,7 +1,81 @@
 # AFTERTIDE
 
-A dependency-free procedural pixel ocean surfing prototype. Open index.html through a static HTTP server (for example, python -m http.server 8000).
+A quiet, playable pixel-3D surfing escape. An authored tropical point break, a moving reef swell, and a little room to breathe.
 
-A/D or arrow keys steer; Space glides faster. Touch or drag to steer. Drift enables automatic steering. Light cycles three palettes; Photo saves the canvas; Sound enables synthesized surf ambience.
+**[Play AFTERTIDE](https://aftertide-coastal-surf.lagging.chatgpt.site)** · [Rebuild branch](https://github.com/dovvnloading/aesthetic-pixels/tree/feat/aftertide-cozy-rebuild)
 
-This is a reconstructed implementation, not the original private preview source. Licensed under the existing AGPL-3.0 license.
+This rebuild replaces the original flat-water Canvas prototype with a Three.js world and a fixed-step surfing simulation. The original remains intact in `prototype/`. The repository's AGPL-3.0 license is preserved.
+
+## Play
+
+Paddle toward the incoming swell. Catch it, stand, trim across its face, and carve up and down the shoulder. When the ride ends, return to the lineup for another wave. There are no points, penalties, forced objectives, or account requirements.
+
+| Control | Action |
+| --- | --- |
+| Space / W / Up | Paddle |
+| A / D or Left / Right | Steer and carve |
+| W / S while riding | Climb or descend the wave face |
+| S while paddling | Face seaward for a paddle-out |
+| E | Kick out |
+| R | Return to the lineup |
+| Escape | Pause / close a menu |
+| P | Photo mode |
+| M | Toggle ocean sound |
+| H | Surf guide |
+
+On a touch screen, use the steering and Paddle buttons, or drag the ocean horizontally to steer and vertically to trim. **Drift** follows the swell and returns gently after each ride. Gamepads support the left stick, primary button to paddle, and secondary button to exit; physical gamepad testing is not yet recorded.
+
+The light selector offers Sunwashed, Golden hush, and Moonwater. Photo mode freezes the simulation, hides the interface, and saves the actual rendered scene as a PNG. Audio starts only after a user interaction. Comfort settings are saved locally and recover safely from unavailable or corrupt browser storage.
+
+## Develop
+
+Requires Node **24 LTS** and npm. The lockfile pins the dependency graph.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL Vite reports. For a production build:
+
+```sh
+npm run check
+npm test
+npm run replay
+npm run build
+npm run preview
+```
+
+`npm run replay` regenerates the deterministic right-hand, left-hand, and missed-shoulder trajectories in `docs/qa/ride-trace.json`. GitHub Actions runs the test suite and production build on pushes and pull requests.
+
+## Architecture
+
+- `src/sim/`: fixed 60 Hz board dynamics, wave-relative state transitions, and shared CPU/GPU wave definitions.
+- `src/render/`: original coast, articulated rider, surface-aligned board, bounded spray, three lighting palettes, and integer-scaled pixel rendering.
+- `src/audio/`: locally synthesized stereo surf, shore wash, wind, quiet gulls, and sparse warm tones.
+- `src/main.ts`: input, fixed-step scheduling, interpolation, menus, pause, comfort preferences, touch controls, and photography.
+- `tests/`: deterministic surf behavior, display-rate independence, bounded recovery, and corrupted-save recovery.
+- `docs/qa/`: source-linked visual captures, replay evidence, and the verification register.
+
+The ocean's displaced geometry and board use the same analytic wave field. This is a forgiving, stylized surfing model rather than a fluid solver. The wave supplies ride energy; holding Paddle on flat water cannot create a powered ride.
+
+## Review and captures
+
+The default experience contains one replayable authored break with mirrored surfing directions. The repository's wider procedural-world milestones remain separate from this slice. See [the QA register](docs/qa/visual-register.md) for observed results, visual revisions, and untested platforms.
+
+Deterministic browser views use query parameters, for example:
+
+```text
+?tick=420&study=a&light=day
+?tick=480&start=1&camera=55&zoom=1.2
+?tick=420&clean=1&light=moon
+?lab=1
+```
+
+`tick` freezes the fixed simulation at that tick. `study=a|b|c` compares the same scene under three daylight art directions. `clean=1` hides the interface. The development lab reports runtime state and supports reproducible ride recordings.
+
+## Credits and license
+
+All world geometry, surfer animation, shaders, interface iconography, and procedural audio in the rebuild were authored for AFTERTIDE. No stock art, external music, or image mockups are used as gameplay. Three.js, Vite, TypeScript, and their dependencies retain their respective licenses.
+
+AFTERTIDE is licensed under [AGPL-3.0](LICENSE). The settings panel links to the complete source.

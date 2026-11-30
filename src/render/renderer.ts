@@ -41,6 +41,10 @@ export class CoastalRenderer {
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Only the coast casts shadow-map shadows. Cache that static map; the rider
+    // has a separate surface-aligned contact shadow that follows every frame.
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.scene.background = new THREE.Color(PALETTES.day.deep);
     this.camera = new THREE.OrthographicCamera(-50,50,31,-31,0.5,350);
     this.ocean = createOcean(PALETTES.day);this.scene.add(this.ocean);
@@ -115,7 +119,9 @@ export class CoastalRenderer {
     this.previousSimulationTime=state.time;
     const lookAhead=options.reducedMotion?0:Math.min(5,Math.hypot(state.vx,state.vz)*0.4);
     if(options.intro) {
-      this.desired.set(portrait?state.x-4:state.x-16,0,state.z+10);
+      // Authored attract composition: the coast stays in the upper-left while
+      // the actual rider crosses the break. Never chase it out to empty sea.
+      this.desired.set(portrait?7:-12,0,portrait?43:33);
     } else {
       this.desired.set(state.x+(portrait?-1.5:-5)+Math.sin(state.yaw)*lookAhead,0,state.z+2+Math.cos(state.yaw)*lookAhead);
     }
@@ -125,6 +131,10 @@ export class CoastalRenderer {
     this.cameraOffset.set(Math.sin(azimuth)*Math.cos(elevation)*distance,Math.sin(elevation)*distance,Math.cos(azimuth)*Math.cos(elevation)*distance);
     // A stationary world grid avoids subpixel camera creep on paused photographs.
     this.camera.position.copy(this.target).add(this.cameraOffset);this.camera.lookAt(this.target);
+    // Keep a bounded mesh around the camera. Multiples of the 1.25 m cell size
+    // preserve exactly the same world-space vertices as the patch moves.
+    this.ocean.position.x=Math.round(this.target.x/5)*5;
+    this.ocean.position.z=Math.round(this.target.z/5)*5;
     for(let i=0;i<this.birds.length;i++) {
       const t=state.time*0.085+i*1.7;
       const bird=this.birds[i];bird.position.set(-10+Math.sin(t)*26,11+i*0.6,-27+Math.cos(t)*19);bird.rotation.y=-t;
@@ -133,7 +143,16 @@ export class CoastalRenderer {
     this.renderer.render(this.scene,this.camera);this.frame++;
   }
 
-  capture(): string { return this.canvas.toDataURL('image/png'); }
+  capture(): string {
+    const photograph=document.createElement('canvas');
+    const scale=Math.max(1,Math.round(this.width/this.canvas.width));
+    photograph.width=this.canvas.width*scale;photograph.height=this.canvas.height*scale;
+    const context=photograph.getContext('2d');
+    if(!context)throw new Error('Photograph export is unavailable.');
+    context.imageSmoothingEnabled=false;
+    context.drawImage(this.canvas,0,0,photograph.width,photograph.height);
+    return photograph.toDataURL('image/png');
+  }
 
   getStats() {
     const info=this.renderer.info;
