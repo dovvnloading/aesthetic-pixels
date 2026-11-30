@@ -287,7 +287,7 @@ async function boot(){
   if(isPaused())return sim.state;
   const a=sim.alpha,p=sim.previous,s=sim.state;
   const yaw=p.yaw+Math.atan2(Math.sin(s.yaw-p.yaw),Math.cos(s.yaw-p.yaw))*a;
-  return{...s,time:p.time+(s.time-p.time)*a,x:p.x+(s.x-p.x)*a,y:p.y+(s.y-p.y)*a,z:p.z+(s.z-p.z)*a,bank:p.bank+(s.bank-p.bank)*a,pitch:p.pitch+(s.pitch-p.pitch)*a,yaw};
+  return{...s,paddlePosture:p.paddlePosture+(s.paddlePosture-p.paddlePosture)*a,time:p.time+(s.time-p.time)*a,x:p.x+(s.x-p.x)*a,y:p.y+(s.y-p.y)*a,z:p.z+(s.z-p.z)*a,bank:p.bank+(s.bank-p.bank)*a,pitch:p.pitch+(s.pitch-p.pitch)*a,yaw};
  }
  function animate(now:number){
   loopFrame=requestAnimationFrame(animate);

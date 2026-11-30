@@ -51,4 +51,6 @@ Use `?play=1` to start in the lineup, `?drift=1` for automatic surfing, or `?lab
 - [Deterministic surf traces](docs/qa/ride-trace.json)
 - [AGPL-3.0 license](LICENSE)
 
-The rider uses a textured Meshy skeleton. Her seated, paddle and carving poses follow the moving longboard. The coastal paintings and foam textures were made with GPT Image. The sound button plays the Suno Studio instrumental and ElevenLabs water effects. The board simulation and the water shaders share the same analytic reef. Three.js is MIT licensed. DM Sans and Instrument Serif are distributed under the SIL Open Font License.
+The 3D surfer has twelve editable animation clips on her Meshy rig. She shifts her weight in the lineup, paddles with alternating arms, plants her hands to pop up, and bends into each rail turn. [Watch the movement](docs/qa/plover-point/surfer-motion.mp4) · [Animated character GLB](src/art/plover-surfer.glb)
+
+The coastal paintings and foam textures were made with GPT Image. The sound button plays the Suno Studio instrumental and ElevenLabs water effects. The board simulation and the water shaders share the same analytic reef. Three.js is MIT licensed. DM Sans and Instrument Serif are distributed under the SIL Open Font License.

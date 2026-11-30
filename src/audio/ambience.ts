@@ -2,7 +2,7 @@ import paddleUrl from './assets/paddle.mp3';
 import railUrl from './assets/rail.mp3';
 import coveUrl from './assets/cove-surf.mp3';
 import scoreUrl from './assets/plover-point.mp3';
-import type { SurfState } from '../sim/surf.ts';
+import { PADDLE_CYCLE_SECONDS, type SurfState } from '../sim/surf.ts';
 
 interface Layer {
   source: AudioBufferSourceNode;
@@ -100,8 +100,8 @@ export class OceanAudio {
     const isRiding = state.mode === 'ride' || state.mode === 'kickout';
     this.rail?.gain.gain.setTargetAtTime(isRiding ? motion * (.18 + Math.abs(state.bank) * .38) : 0,ctx.currentTime,.22);
     this.railPan?.pan.setTargetAtTime(state.bank * .6,ctx.currentTime,.24);
-    const stroke = Math.floor(state.time * .82 * 2);
-    if (this.stroke && stroke !== this.lastStroke && (state.mode === 'paddle' || state.mode === 'approach')) {
+    const stroke = Math.floor(state.time * 2 / PADDLE_CYCLE_SECONDS);
+    if (this.stroke && state.paddlePosture > .9 && stroke !== this.lastStroke && (state.mode === 'paddle' || state.mode === 'approach')) {
       const source = ctx.createBufferSource();
       source.buffer = this.stroke;
       source.playbackRate.value = stroke % 2 ? 1.035 : .985;

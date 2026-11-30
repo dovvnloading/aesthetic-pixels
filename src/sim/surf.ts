@@ -1,5 +1,8 @@
 import { WAVE, clamp, sampleWave, crestPosition, crestGradient } from './waves.ts';
 
+export const PADDLE_OUT_SECONDS = 1.40;
+export const PADDLE_CYCLE_SECONDS = 1 / .82;
+
 export type SurfMode = 'float' | 'paddle' | 'approach' | 'catch' | 'popup' | 'ride' | 'kickout' | 'recovery';
 export interface SurfInput {
   steer: number;
@@ -20,6 +23,8 @@ export interface SurfState {
   pitch: number;
   mode: SurfMode;
   modeTime: number;
+  /** Progress between seated (0) and prone (1) on the fixed simulation clock. */
+  paddlePosture: number;
   rideTime: number;
   rideDistance: number;
   totalDistance: number;
@@ -63,7 +68,7 @@ export class SurfSimulation {
     return {
       time, x, y: sampleWave(x, 0, time, direction).height + 0.12, z: 0,
       vx: 0, vz: 0, yaw: 0, bank: 0, pitch: 0,
-      mode: 'float', modeTime: 0, rideTime: 0, rideDistance: 0,
+      mode: 'float', modeTime: 0, paddlePosture: 0, rideTime: 0, rideDistance: 0,
       totalDistance: 0, rides: 0, bestRide: 0, waveIndex: null,
       breakDirection: direction, face: 0, energy: 0, spray: 0,
       lastRide: 0, lastRideDistance: 0, atBoundary: false,
@@ -222,6 +227,9 @@ export class SurfSimulation {
       s.z = clamp(s.z, -40, 59);
     } else if (s.x > -24.5 && s.x < 34.5 && s.z > -39.5 && s.z < 58.5) s.atBoundary = false;
     wave = sampleWave(s.x, s.z, s.time, direction);
+    if (s.mode === 'paddle' || s.mode === 'approach') s.paddlePosture = Math.min(1,s.paddlePosture + dt/PADDLE_OUT_SECONDS);
+    else if (s.mode === 'float') s.paddlePosture = Math.max(0,s.paddlePosture - dt/PADDLE_OUT_SECONDS);
+    else s.paddlePosture = s.mode === 'catch' ? 1 : 0;
     s.y = wave.height + 0.12;
     s.face = wave.face;
     s.energy = wave.energy;

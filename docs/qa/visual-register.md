@@ -10,6 +10,7 @@ The screenshots and recordings below come from the running WebGL game. The sourc
 | Seated lineup | [Desktop](plover-point/lineup.jpg) · [Portrait](plover-point/portrait-lineup.jpg) |
 | Paddle | [Prone pose](plover-point/paddle.jpg) |
 | Matched ride | [Daylight](plover-point/day.jpg) · [Sunset](plover-point/dusk.jpg) · [Moonlight](plover-point/moon.jpg) |
+| Character animation | [14-second close-up with stereo game audio](plover-point/surfer-motion.mp4), cropped from a 2048 � 1152 gameplay recording. |
 | Complete rides | [Right-hand break](plover-point/right-ride.webm) · [Left-hand break](plover-point/left-ride.webm) |
 | Previous build | [Island renderer](captures/game-redesign-ride.jpg) |
 
@@ -25,7 +26,7 @@ The screenshots and recordings below come from the running WebGL game. The sourc
 ## Executed checks
 
 - The 60 Hz simulation tests cover catch timing, paddle power, rail turns, recovery, mirrored directions, framerate independence and the next wave set. The full suite also exercises preferences and prototype preservation.
-- The exported character regression test checks both thighs, calves, feet and toes for nonzero skin weights in the shipped GLB.
+- The character tests load the exported GLB, measure sole clearance during transitions and check ankle drift through both carving blends. They also check the loop seams, frozen photo frames and leg skin weights.
 - Both gameplay recordings include the stereo game mix with the Studio score and reactive water effects.
 - Both deterministic recorded routes contain a catch, a pop-up, two steering reversals, a kick-out, recovery and a return to the lineup. The recorded scripts each completed one ride. The corresponding simulation trace measured 27.59 m down the line.
 - Playwright opened the self-contained production HTML directly from disk with networking disabled. The desktop path exercised actual keyboard controls, audio activation, lighting and settings persistence, pause, photo export and Drift.

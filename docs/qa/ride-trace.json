@@ -4,7 +4,7 @@
   "limitations": ["These traces establish simulation behavior; they are not gameplay recordings or visual quality evidence.", "The authored break is finite. Manual return to the lineup and Drift resets belong to the application layer.", "Keyboard, touch, GPU contact, camera comfort, and real-time performance require separate browser verification."],
   "reproduce": "node --experimental-strip-types scripts/replay.ts",
   "sourceHashes": {
-    "src/sim/surf.ts": "faad735347c786eae0dbf8590ede26724d15d203806c3a404fc2bdb6dae1e2fb",
+    "src/sim/surf.ts": "edbcc0bf5652e4e90c0033788e28295ef92ece1be32e83c07758e9c80283bea9",
     "src/sim/waves.ts": "b1284bb091eb033d4106a129f5fcd2ddc20ff931f1e9df3fd86f987436aa0ff2",
     "scripts/replay.ts": "82e175b0bc9bd8139302f90f7703f006e6df19e92edf67c5bddf059f9f567a01"
   },
