@@ -2,6 +2,63 @@
 
 **Status:** specification, not a finished game. **Source of truth:** this repository. **Priority:** real surfing, extraordinary visual identity, endless calm exploration, reliable delivery. The current Canvas 2D reconstruction is a disposable reference, not the production rendering architecture.
 
+## 0. Reboot mandate — prove the experience before building the world
+
+The existing prototype is a reference only, not a visual or gameplay baseline. A complete feature checklist cannot compensate for unattractive water, an unreadable surfer, or a ride that behaves like a boat. The next build must earn its scope through a playable, screenshot-reviewed vertical slice. Aim for exceptional commercial-game art direction without claiming AAA production quality or using feature count as evidence.
+
+### The first thirty seconds
+
+The initial playable frame is a carefully composed coastal break: a diagonal swell approaching a reef, transparent blue-green shallows, dark depth beyond the shoulder, white foam following the breaking lip, and a clearly recognizable surfer waiting on a board. The camera is already in the world, not behind a dashboard. The player can paddle toward a suitable swell, catch it, see the rider stand, descend the wave face and turn along the shoulder. The ride carries momentum; a turn produces rail spray, not an arbitrary particle effect. On exit, the camera settles and the sea remains alive. No forced tutorial modal, progress bar, score, or advertising interrupts this sequence.
+
+### Art direction lock
+
+Produce three original competing style studies **in the running renderer** before selecting the production look. Use the same authored break, rider pose, camera and lighting so comparisons are meaningful:
+
+| Study | Direction | What to judge |
+|---|---|---|
+| A | Luminous tropical water, deep teal, pale mint foam, sunlit sandstone, restrained pixel clusters | Color hierarchy, transparent shallows, clean surf silhouette |
+| B | Rich indigo ocean, jade reef, warm sunlit headland, more dramatic wave geometry | Dimensional wave face, motion readability, contrast without muddy shadows |
+| C | Golden-hour coastal painting, peach highlights, violet depths, limited warm accents | Atmospheric depth, coherent light, rider readability without excessive bloom |
+
+Select a single winner using actual captures and a short ride. Do not combine every attractive element into an inconsistent style. Use original meshes, textures and shaders; document any external asset licenses. Keep final palette values and pixel density in versioned art-direction configuration.
+
+**Scene construction:** one designed reef/point break with an asymmetric shoreline, offshore channel, angled crest, distinct wave shoulder, small land silhouette, and deliberate negative space. Establish a foreground/midground/background value hierarchy. Use the shoreline and wave diagonals to guide attention toward the rider, not a centered circular island. Avoid evenly tiled scenery or scenery covering the line of travel. The rider, board, shadow, wave face and foam must read as separate forms even on a small screen. The standing rider needs an unmistakable human silhouette, asymmetrical surfing stance, bent knees, extended arms and coherent board alignment.
+
+**Water:** express swell direction through geometry and lighting, not wallpaper stripes. Distinguish the smooth unbroken face, luminous curling lip, advancing whitewater, dissipating foam and glassy channel. Foamy water has connected clusters and irregular negative space; foam follows breaking events and advects with the wave. Underwater reef shapes and depth affect the water palette; no detached glowing outlines or uniform noise. Keep the horizonless camera composition calm, with a limited number of strong highlights. Day, dusk and night require independently tuned contrast and lighting, not color-filter presets.
+
+**Camera and pixels:** compare near-overhead and oblique views (approximately 55, 65 and 75 degrees below horizontal) at two zoom levels. Pick the view in which the surfer and actual wave slope are both clearest. Evaluate at 1920×1080 and 390×844 before locking camera. Use an integer-scaled world raster where practical, a crisp native-resolution HUD, stable pixel alignment, and non-jarring camera damping. A pixelated image is not automatically pixel art. Favor designed shapes, clusters and controlled edges over indiscriminate quantization.
+
+### Surf lab: measurable behavior
+
+Implement one known break and expose deterministic scenarios before introducing endless generation. Treat these as initial tuning hypotheses, not measured or verified real-world performance:
+
+- A suitable swell approaches, steepens and breaks progressively along a shoulder. The crest, face and whitewater share the same simulation coordinates.
+- From floating, the player paddles and aligns; catch assistance may widen the valid window but must not teleport the board or catch flat water. Pop-up follows an actual catch.
+- The wave transports the board; steering changes the line across the face. A descent accelerates, a climb trades speed for elevation, a rail turn changes heading without instant velocity reversal. The rider can trim, carve and kick out. Missing a wave is safe and recovery is gentle.
+- The board remains in contact with the sampled surface; the rider pose communicates the current state and banking direction. Spray origin follows the rail and lip. Whitewater dissipates and slows the rider.
+- Replay the same input stream at different display frame rates. Compare state sequence, board path and speed within defined simulation tolerances. Record a complete uninterrupted ride including catch, two direction changes, exit and recovery.
+- Before further expansion, tune using actual play, not just automated tests. Log input latency, catch success, ride duration, failures and usability observations; establish measured baselines before setting final targets.
+
+### Visual QA workflow and release veto
+
+Each iteration must include **capture → inspect → defect log → correction → recapture**. Screenshot existence alone is not a visual review. Use fixed seeds and camera setups for comparison; also inspect live motion. Place evidence under a versioned QA record or CI artifact linked to the exact remote commit.
+
+| Gate | Required evidence | Automatic rejection |
+|---|---|---|
+| V0: art studies | Three in-engine style frames, palette and camera comparison, one winner with rationale | Mockups substituted for gameplay; no readable rider or wave |
+| V1: surf feel | Continuous clip from paddle to ride to exit, debug trace, fixed-seed replay | Boat-like movement, detached rider, artificial catch, steering unrelated to wave |
+| V2: visual slice | Matched before/after captures for midday, dusk and night; desktop and phone; reviewer defect log | Repeating stripes, incoherent foam, flat or muddy water, generic UI, poor silhouette, severe shimmer |
+| V3: procedural expansion | Seeded coast/reef/region captures, continuous crossing clip, streaming/resource measurements | Obvious chunk boundaries, repeated circular islands, abrupt palette changes, inaccessible breaks |
+| V4: release candidate | Full QA matrix, actual browser/device tests, CI and verified remote commit | Any unresolved major visual or gameplay defect, unverified source delivery, missing evidence |
+
+For V0–V2, assess each dimension on a 0–4 rubric: 0 absent/broken; 1 major defects; 2 functional prototype; 3 coherent and polished; 4 distinctive, consistently excellent. Dimensions: wave shape and depth, coherent foam, recognizable rider and board, surf behavior, composition, palette and light, intentional pixel art, animation/camera, minimal interface, and mobile readability. Require every dimension at least 3 and no critical/major defects before procedural expansion. Record evidence and rationale rather than inventing scores. User review is a separate approval step; internal review is not user sign-off.
+
+### Delivery discipline
+
+Before any lengthy implementation, verify that a remote branch accepts writes. Push the smallest runnable slice first and confirm its exact SHA on GitHub. Preserve the current prototype and license. Keep each visual/physics iteration in a traceable commit, and verify remote state after each write. If browser capture, builds, repository access or runtime access is missing, mark the associated gate **blocked** and do not claim completion. No private preview substitutes for source code. Do not broaden scope while a core gate remains failed.
+
+The next authorized implementation should stop at the first reviewable surf-lab and art-direction gate, rather than prematurely expanding into a full game. A plan-only revision does not authorize restarting development.
+
 ## 1. Creative direction and non-negotiables
 
 Create an original, top-down/oblique pixel-3D surfing game that feels like a living coastal painting. The water is the protagonist. The player reads swells, catches a moving wave, trims across its face, carves, climbs toward the lip, drops back down and exits naturally. Paddling and floating between rides should also feel peaceful. No compulsory objectives, combat, timers, survival meters, grind, or intrusive scores. No generic dashboard aesthetic.
