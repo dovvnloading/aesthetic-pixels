@@ -2,6 +2,16 @@
 
 ## Endless surfing
 
+### Gameplay water
+
+The same keyboard carve was captured from the production gameplay camera in daylight, golden hour and moonlight. The seventeen-second film runs at 30 frames per second. Each comparison pairs identical simulation ticks, inputs and camera settings. [Watch the water at normal speed](plover-point/ocean-surface.mp4) · [Compare the matched frames](plover-point/ocean-surface-comparison.jpg)
+
+The locked-camera check advances the material clock, removes the reflected rider and the direct highlights in separate draws, and moves the ocean origin by 2,048 metres. It measures the resulting foreground pixels in all three lights. On both tested renderers the mean channel difference across the origin change stayed below 0.08 on the 0–255 scale. Run `node scripts/review-surface.mjs` with Playwright Chromium. The live control check also steered through the origin and continued to the next gate.
+
+At 1280 × 720 in desktop Chrome on an RTX 3060 Ti, both builds had a 16.7 ms median frame interval and a 16.8 ms 95th percentile during Drift. The median GPU time for a complete frame increased from 3.13 to 4.21 ms over 64 timer samples per build. Portrait and landscape touch checks used browser emulation.
+
+### Offshore breakers and the course
+
 The offshore whitecaps use brush shapes from the original GPT-painted reef. Individual breakers arrive, peel and dissolve on the game clock. The fixed-camera check samples the former painted crests and adjacent open water in all three lighting modes. It also checks the headland for movement and redraws the same frozen frame. Run `node scripts/review-whitecaps.mjs` after installing Playwright Chromium. [Watch the distant breakers at normal speed](plover-point/distant-breakers.mp4)
 
 The release starts with the rider standing on the board. The first pair of flags is 24 m ahead. Left and right steer in screen space on either break. Distance, gate count and the chain of consecutive gates are visible during play.

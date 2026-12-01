@@ -19,6 +19,8 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
       - name: Check distant breakers with the camera locked
         run: node scripts/review-whitecaps.mjs
+      - name: Check foreground water, reflections and the ocean origin
+        run: node scripts/review-surface.mjs
       - name: Play the endless course through the production controls
         run: npm run review:playability
         env:

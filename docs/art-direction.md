@@ -14,6 +14,18 @@ The camera looks across the moving face toward the headland. The stable lighthou
 
 The coastal paintings, foam and surfer artwork were generated with the built-in image generation tool. The following prompts record their provenance. The historical pose paintings below established the character design. The runtime uses the rigged GLB for every pose.
 
+## Water materials
+
+The built-in GPT Image tool supplied both material plates. The [wind ripple map](../src/art/wind-ripples.webp) packs the two signed slopes of a periodic 768 px height field into red and green. Blue carries the original elevation. The [submerged reef](../src/art/reef-bed.webp) supplies diffuse colour along the refracted view ray. Sky and headland radiance come from the active coastal painting.
+
+**Wind-ripple height plate**
+
+> A square seamless scalar ocean height map for an AAA coastal surfing game. Orthographic top-down, 100% tile-filling texture of real wind-ruffled deep water over a small 3 metre patch. Grayscale DISPLACEMENT data, white = high water elevation, black = low. Distinct broad windrows sweep diagonally mostly left-to-right, broken into irregular overlapping rounded wavelets and tapered crescent crests of varying lengths, wide smooth dark troughs; delicate secondary capillary ridges ride portions of the larger folds. Natural asymmetry, one prevailing wind with softer crossing interference, beautiful fluid coherent gradients, fine spatial detail resolved but ample quiet troughs. Approximately 14 to 20 dominant ridgelines across the patch. Seamlessly tileable on all sides. Flat equal illumination, no directional cast shadows, no sparkling specular, no foam, no caustic networks, no objects, no horizon, no picture frame or text. Pure achromatic grayscale single-channel material plate, realistic height variation across the full square.
+
+**Submerged reef colour plate**
+
+> Seamless square material texture for the submerged reef in a painterly Pacific surfing game. Orthographic top-down look THROUGH four to seven metres of very clear coastal water at a mottled sandy sandstone reef. Render underwater diffuse colour and refracted light only. A beautiful restrained marine palette, broad quiet fields of smoked petrol blue, duck-egg green and peacock teal, pockets of luminous honeyed sea glass. Large irregular silt and soft reef patches with faint, delicate, BROKEN threads and softly focused small bands of sunlight crossing a few of the lighter sand patches at varying scales. Think of sunlight swimming over the sandy bottom of a California point break. Natural, sophisticated plein-air colour and extremely fine irregular hand-painted tonal variation, soft water-column haze, subtle glancing diagonals. Mostly clean water with expansive quiet areas. All four edges should tile. No surface waves, no white surf, no sky reflections, no white lines over everything, no foreground objects, fish, swimmers or horizon, no grids, symbols or text. Pure straight-down square underwater diffuse texture, colour data, edge to edge.
+
 ## Endless course buoys
 
 GPT Image generated a painted amber buoy with ivory bands, a short mast and a coral pennant on a transparent background. The release uses a 256 by 384 pixel WebP. Each flag floats at its own sampled water height. Ripples, contact shading and the thin line between the active pair are drawn on the wave surface.

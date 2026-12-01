@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {courseGate} from '../sim/endless.ts';
 import {endlessField} from '../sim/endless-wave.ts';
+import {swellAtRange} from './water.ts';
 import type {SurfState} from '../sim/surf.ts';
 
 export function createCourseBuoys(map:THREE.Texture){
@@ -10,7 +11,7 @@ export function createCourseBuoys(map:THREE.Texture){
     const buoy=new THREE.Sprite(material);buoy.center.set(.36,.085);buoy.scale.set(1.06,1.59,1);
     buoy.renderOrder=1;group.add(buoy);return buoy;
   });
-  function update(s:SurfState,index:number,roomy:boolean,tint:THREE.Vector3){
+  function update(s:SurfState,index:number,roomy:boolean,tint:THREE.Vector3,eye:THREE.Vector3){
     group.visible=!!s.endless;
     if(!group.visible)return;
     for(let row=0;row<5;row++){
@@ -21,10 +22,11 @@ export function createCourseBuoys(map:THREE.Texture){
         buoy.visible=ahead> -13&&ahead<145;
         if(!buoy.visible)continue;
         const water=endlessField(x,z,s.time,s.breakDirection);
-        buoy.position.set(x,water.height-.045,z);
+        const fade=swellAtRange(Math.hypot(eye.x-x,eye.z-z));
+        buoy.position.set(x,water.height*fade-.045,z);
         buoy.material.rotation=.057*Math.sin(s.time*1.24+id*1.7+side*.8);
         buoy.material.color.setRGB(tint.x,tint.y,tint.z);
-        buoy.material.opacity=(id===index?1:.84)*(1-THREE.MathUtils.smoothstep(ahead,60,128));
+        buoy.material.opacity=(id===index?1:.84)*fade;
       }
     }
   }

@@ -44,13 +44,25 @@ test('the entire course is reachable on either break with standard or roomy flag
 });
 
 test('course, waves and local slopes join continuously at each floating-origin seam',()=>{
-  for(const d of sides)for(const time of [0,78.31,2225.8])for(const z of [-.001,.001,-815.4])for(const x of [-14,-5,0,5,14]){
+  for(const d of sides)for(const time of [0,78.31,2225.8])for(const z of [-.001,.001,-815.4])for(const x of [-58,-28,-14,-5,0,5,14,28,58]){
     const water=(x:number,z:number)=>endlessField(x,z,time,d);
     const a=water(x,z),b=water(x,z+OCEAN_TILE);
     for(const key of ['height','face','energy','breaking'] as const)assert.ok(Math.abs(a[key]-b[key])<1e-8);
     assert.ok(Math.abs(coastLine(z)-coastLine(z+OCEAN_TILE))<1e-9);
     const slope=(z:number)=>(water(x,z+.01).height-water(x,z-.01).height)/.02;
     assert.ok(Math.abs(slope(z)-slope(z+OCEAN_TILE))<1e-8);
+  }
+});
+
+test('neighboring swell fronts can peel at different times on both breaks',()=>{
+  for(const d of sides){
+    const differences:number[]=[],shifts:number[]=[];
+    for(let t=0;t<32;t+=.25){
+      const central=endlessField(0,-62,t,d),outer=endlessField(28*d,-62,t,d);
+      differences.push(outer.breaking-central.breaking);shifts.push(outer.face-central.face);
+    }
+    assert.ok(Math.min(...differences)<-.45 && Math.max(...differences)>.45);
+    assert.ok(Math.max(...shifts)-Math.min(...shifts)>5);
   }
 });
 

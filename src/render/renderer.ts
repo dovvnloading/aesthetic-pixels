@@ -6,6 +6,8 @@ import { createWater } from './water.ts';
 import { createRider } from './rider.ts';
 import type { loadSurfer } from './surfer.ts';
 import { createSpray } from './spray.ts';
+import {createCrestSpray} from './crest-spray.ts';
+import {createRiderReflection} from './rider-reflection.ts';
 import { createWake } from './wake.ts';
 import {EndlessCamera} from './endless-camera.ts';
 import {createCourseBuoys} from './course-buoys.ts';
@@ -14,9 +16,9 @@ import { createGulls } from './wildlife.ts';
 import type { LightMode, StudyMode, Paintings } from './paint.ts';
 
 const look = {
-  day:  { foam:[.96,.97,.87], glass:[.14,.66,.63], tint:[1,1,1] },
-  dusk: { foam:[1,.79,.69], glass:[.35,.40,.53], tint:[.96,.78,.76] },
-  moon: { foam:[.66,.83,.95], glass:[.10,.35,.48], tint:[.59,.67,.85] },
+  day:  { foam:[.96,.97,.88], glass:[.20,.73,.65], deep:[.033,.32,.405], glint:[2.65,2.05,1.20], lightUV:[.059,.215], tint:[1,1,1] },
+  dusk: { foam:[1,.80,.72], glass:[.29,.48,.55], deep:[.085,.155,.255], glint:[4.2,1.75,.54], lightUV:[.062,.426], tint:[.96,.78,.76] },
+  moon: { foam:[.64,.78,.90], glass:[.085,.41,.51], deep:[.017,.093,.203], glint:[1.35,1.62,1.83], lightUV:[.200,.085], tint:[.59,.67,.85] },
 };
 const smooth=(rate:number,dt:number)=>1-Math.exp(-rate*dt);
 
@@ -34,6 +36,8 @@ export class CoastalRenderer {
   private sky=new THREE.HemisphereLight(0xfff4de,0x88bbb1,1.65);
   private sun=new THREE.DirectionalLight(0xffedd1,2.05);
   private spray=createSpray();
+  private spindrift:ReturnType<typeof createCrestSpray>;
+  private reflection:ReturnType<typeof createRiderReflection>;
   private wake:ReturnType<typeof createWake>;
   private gulls=createGulls();
   private light:LightMode='day';
@@ -42,12 +46,18 @@ export class CoastalRenderer {
   private frames=0; private lastTime=NaN;
   private lastDirection=0;
   private lastState?:SurfState; private options:CameraOptions={};
-  private colors={foam:new THREE.Vector3(),glass:new THREE.Vector3(),tint:new THREE.Vector3()};
+  private colors={foam:new THREE.Vector3(),glass:new THREE.Vector3(),deep:new THREE.Vector3(),glint:new THREE.Vector3(),tint:new THREE.Vector3(),lightUV:new THREE.Vector2()};
+  private lightUV=new THREE.Vector2();
   private previousNight=0;
   constructor(private canvas:HTMLCanvasElement,private art:Paintings,surfer:Awaited<ReturnType<typeof loadSurfer>>) {
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
     this.renderer.setClearColor(0x598f9a);
-    this.sea=createWater(art);this.lip=createWhitewater(art,this.sea.uniforms.frame);this.actor=createRider(surfer);
+    this.sea=createWater(art);this.lip=createWhitewater(art,this.sea.uniforms);this.actor=createRider(surfer);
+    this.spindrift=createCrestSpray(this.sea.uniforms);
+    this.reflection=createRiderReflection(this.sea.uniforms);
+    this.actor.rider.traverse(object=>object.layers.enable(1));
+    this.sun.layers.enable(1);this.sky.layers.enable(1);
+    this.renderer.info.autoReset=false;
     this.wake=createWake(art.foamBreakup,art.seaLace);
     this.buoys=createCourseBuoys(art.buoy);this.scene.add(this.buoys.group);
     this.sun.castShadow=true;
@@ -58,7 +68,7 @@ export class CoastalRenderer {
     this.renderer.shadowMap.enabled=true;
     this.renderer.shadowMap.type=THREE.PCFShadowMap;
     this.scene.add(this.sun.target);
-    this.scene.add(this.sea.backdrop,this.sea.water,this.wake.mesh,...this.lip.sheets,...this.gulls.birds,this.sky,this.sun,this.actor.rider,this.spray.points);
+    this.scene.add(this.sea.backdrop,this.sea.water,this.wake.mesh,...this.lip.sheets,this.spindrift.points,...this.gulls.birds,this.sky,this.sun,this.actor.rider,this.spray.points);
     this.setLight('day');this.resize();
   }
   resize() {
@@ -66,6 +76,7 @@ export class CoastalRenderer {
     const ratio=Math.min(devicePixelRatio||1,1.65,2300/this.width,1600/this.height);
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(this.width,this.height,false);
+    this.spindrift.screenHeight.value=this.canvas.height;
   }
   setLight(light:LightMode) {
     const u=this.sea.uniforms;
@@ -75,6 +86,7 @@ export class CoastalRenderer {
     }
     this.light=light;const p=look[light];
     this.colors.foam.fromArray(p.foam);this.colors.glass.fromArray(p.glass);this.colors.tint.fromArray(p.tint);
+    this.colors.deep.fromArray(p.deep);this.colors.glint.fromArray(p.glint);this.colors.lightUV.fromArray(p.lightUV);
   }
   setStudy(study:StudyMode){this.study=study;this.sea.uniforms.study.value=['a','b','c'].indexOf(study)}
   setZoom(zoom:number){this.zoom=THREE.MathUtils.clamp(zoom,.65,1.65)}
@@ -95,13 +107,20 @@ export class CoastalRenderer {
       if(g.index===(options.gateIndex??0))u.nextGate.value.set(g.x-g.halfWidth,g.x+g.halfWidth,z);
     });
     this.sea.water.position.set(Math.round(s.x/2)*2,0,Math.round(s.z/2)*2);
-    u.viewport.value.set(this.canvas.width,this.canvas.height);
     u.time.value=s.time;u.direction.value=s.breakDirection;
     u.rider.value.set(s.x,s.z);u.heading.value.set(Math.sin(s.yaw),Math.cos(s.yaw));
     u.hull.value.set(s.y,Math.tan(s.pitch),Math.tan(s.bank)/Math.cos(s.pitch),s.waterSpeed);
     const blend=reset?1:smooth(5,dt);
     u.lightMix.value=Math.min(1,u.lightMix.value+(reset?1:dt*1.7));
     u.foamColor.value.lerp(this.colors.foam,blend);u.glassColor.value.lerp(this.colors.glass,blend);
+    u.deepColor.value.lerp(this.colors.deep,blend);u.glintColor.value.lerp(this.colors.glint,blend);
+    // Project directions through the same off-axis lens as the coastal art.
+    // The reflection stays under its light source through crop, zoom and pan.
+    const frame=view.artwork,projection=this.camera.projectionMatrix.elements;
+    const sky=u.skyFrame.value.set(.5*frame.x*projection[0],-.5*frame.y*projection[5],
+      frame.z+.5*frame.x*(1-projection[8]),frame.w+.5*frame.y*(1+projection[9]));
+    this.lightUV.lerp(this.colors.lightUV,blend);
+    u.waterLight.value.set((this.lightUV.x-sky.z)/sky.x,(this.lightUV.y-sky.w)/sky.y,-1).normalize().applyQuaternion(this.camera.quaternion);
     this.sky.color.setRGB(this.colors.tint.x,this.colors.tint.y,this.colors.tint.z);
     this.sun.color.copy(this.sky.color);
     this.sun.intensity=this.light==='moon'?.9:2.05;
@@ -113,9 +132,14 @@ export class CoastalRenderer {
     this.previousNight+=((this.light==='moon'?1:0)-this.previousNight)*blend;
     u.night.value=this.previousNight;
     this.lip.update(s,u.foamColor.value);
-    this.buoys.update(s,options.gateIndex??0,options.roomy??true,this.colors.tint);
+    this.buoys.update(s,options.gateIndex??0,options.roomy??true,this.colors.tint,this.camera.position);
     this.gulls.update(s.time,this.previousNight,this.camera,u.frame.value);
-    this.renderer.render(this.scene,this.camera);this.frames++;this.lastTime=s.time;
+    this.renderer.info.reset();
+    this.reflection.draw(this.renderer,this.scene,this.camera.position,s);
+    // The reflection pass has already drawn this frame's directional shadow.
+    this.renderer.shadowMap.autoUpdate=false;
+    this.renderer.render(this.scene,this.camera);
+    this.renderer.shadowMap.autoUpdate=true;this.frames++;this.lastTime=s.time;
   }
   capture(){
     if(this.lastState)this.render(this.lastState,0,this.options);

@@ -32,14 +32,17 @@ export function createWake(foam:THREE.Texture,lace:THREE.Texture){
       uniform sampler2D foam,lace;uniform vec3 color;varying vec4 trail;
       void main(){
         float crossRail=trail.x,age=trail.y;
-        vec2 uv=vec2(trail.z*.15+age*.08,crossRail*.35+age*.11);
+        vec2 uv=vec2(trail.z*.24+age*.12,crossRail*.57+age*.17);
         float grain=texture2D(foam,uv).r;
         float bubbles=texture2D(lace,uv*2.75+vec2(.12*grain,0.)).r;
-        float crossFlow=crossRail+.32*(grain-.56)+.09*sin(trail.z*1.4+age*3.);
-        float edge=1.-smoothstep(.40,.99,abs(crossFlow)+.22*(.55-grain));
-        float churn=exp(-4.*crossFlow*crossFlow)*(1.-age)*smoothstep(.47,.70,grain);
-        float opacity=trail.w*(1.-smoothstep(.08,1.,age))*edge*(.045+.79*bubbles+.27*churn);
-        gl_FragColor=vec4(color,clamp(opacity,0.,.72));
+        float crossFlow=abs(crossRail+.28*(grain-.50)+.055*sin(trail.z*1.4+age*3.));
+        float edge=1.-smoothstep(.69,1.,crossFlow);
+        float rail=(crossFlow-.64-.14*age)/(.14+.14*age);
+        float feathers=exp(-rail*rail)*(.28+.72*grain);
+        float churn=exp(-3.2*crossFlow*crossFlow)*(1.-age)*(.20+.80*grain);
+        float opacity=trail.w*(1.-smoothstep(.1,1.,age))*edge*(.065+feathers*.85+.30*churn+bubbles*.63);
+        vec3 aerated=mix(color*vec3(.58,.88,.96),color,smoothstep(.22,.77,bubbles+.44*feathers));
+        gl_FragColor=vec4(aerated,clamp(opacity,0.,.83));
       }`,
   });
   const mesh=new THREE.Mesh(geometry,material);mesh.frustumCulled=false;mesh.renderOrder=-.5;
@@ -55,24 +58,30 @@ export function createWake(foam:THREE.Texture,lace:THREE.Texture){
     while(track.length&&s.time-track[0].time>life)track.shift();
     let last=track.at(-1);
     const rightX=Math.cos(s.yaw),rightZ=-Math.sin(s.yaw);
-    const x=s.x+rightZ*1.18,z=s.z-rightX*1.18;
+    const x=s.x+rightZ*.97,z=s.z-rightX*.97;
     if(last&&Math.hypot(last.x-x,last.z-z)>3){track.length=0;last=undefined}
     const active=s.mode==='ride'||s.mode==='popup'||s.mode==='kickout';
-    if(active&&s.waterSpeed>1&&(!last||s.time-last.time>=interval-1e-5)){
+    let head:TrackPoint|undefined;
+    if(active&&s.waterSpeed>1){
       const distance=last?last.distance+Math.hypot(x-last.x,z-last.z):0;
-      track.push({x,z,rightX,rightZ,time:s.time,distance,load:s.railAngle,speed:Math.min(1,s.waterSpeed/5)});
+      const sample={x,z,rightX,rightZ,time:s.time,distance,load:s.railAngle,speed:Math.min(1,s.waterSpeed/5)};
+      if(!last||s.time-last.time>=interval-1e-5)track.push(sample);
+      else head=sample;
     }
-    for(let r=0;r<track.length;r++){
-      const p=track[r],age=(s.time-p.time)/life;
+    // A live cross-section at the tail bridges the gap between foam samples,
+    // including on high-refresh displays and during a fast change of rail.
+    const count=track.length+Number(!!head);
+    for(let r=0;r<count;r++){
+      const p=track[r]??head!,age=(s.time-p.time)/life;
       for(let c=0;c<columns;c++){
         const across=2*c/(columns-1)-1;
-        const beam=across*(.24+Math.sqrt(age)*(.46+.60*p.speed))*(1+.64*across*p.load);
+        const beam=across*(.27+Math.sqrt(age)*(.54+.78*p.speed))*(1-.96*across*p.load);
         positions.setXYZ(r*columns+c,p.x+p.rightX*beam,0,p.z+p.rightZ*beam+.22*age);
-        detail.setXYZW(r*columns+c,across,age,p.distance,p.speed*(.88+.38*across*p.load));
+        detail.setXYZW(r*columns+c,across,age,p.distance,p.speed*(.84-.66*across*p.load));
       }
     }
     positions.needsUpdate=detail.needsUpdate=true;
-    geometry.setDrawRange(0,Math.max(0,track.length-1)*(columns-1)*6);
+    geometry.setDrawRange(0,Math.max(0,count-1)*(columns-1)*6);
   }
   return {mesh,update};
 }

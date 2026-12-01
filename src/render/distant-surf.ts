@@ -1,4 +1,4 @@
-import {DataTexture,LinearFilter,RGFormat} from 'three';
+import {DataTexture,LinearFilter,RGBAFormat} from 'three';
 
 // Water-side silhouette in the 1672 × 941 coastal paintings. Their shoreline
 // registration is shared across daylight, sunset and moonlight.
@@ -24,7 +24,7 @@ export function coastlineTexture(day:HTMLImageElement){
   const ctx=canvas.getContext('2d')!;
   ctx.drawImage(day,0,400,1672,122,0,0,1672,122);
   const row=ctx.getImageData(0,0,1672,122).data;
-  const pixels=new Uint8Array(canvas.width*2);
+  const pixels=new Uint8Array(canvas.width*4);
   let segment=0,topSegment=0;
   for(let x=0;x<canvas.width;x++){
     while(segment<coast.length-2 && x>coast[segment+1][0])segment++;
@@ -43,10 +43,21 @@ export function coastlineTexture(day:HTMLImageElement){
     }
     while(topSegment<rockTop.length-2 && x>rockTop[topSegment+1][0])topSegment++;
     const [left,top]=rockTop[topSegment],[right,next]=rockTop[topSegment+1];
-    pixels[x*2]=Math.round(edge-390);
-    pixels[x*2+1]=Math.round(top+(next-top)*(x-left)/(right-left)-390);
+    pixels[x*4]=Math.round(edge-390);
+    pixels[x*4+1]=Math.round(top+(next-top)*(x-left)/(right-left)-390);
+    pixels[x*4+3]=255;
   }
-  const texture=new DataTexture(pixels,canvas.width,1,RGFormat);
+  // The distant wash uses the exact rock outline in R. The perspective
+  // mesh dissolves over a wider coastal shelf in B as it rises over the bay.
+  for(let x=0;x<canvas.width;x++){
+    let sum=0,weight=0;
+    for(let i=-80;i<=80;i+=4){
+      const w=1-(i/82)**2;
+      sum+=pixels[4*Math.max(0,Math.min(canvas.width-1,x+i))]*w;weight+=w;
+    }
+    pixels[4*x+2]=Math.round(sum/weight);
+  }
+  const texture=new DataTexture(pixels,canvas.width,1,RGBAFormat);
   texture.minFilter=texture.magFilter=LinearFilter;texture.needsUpdate=true;
   return texture;
 }
