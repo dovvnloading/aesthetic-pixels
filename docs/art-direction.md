@@ -152,3 +152,9 @@ ElevenLabs Sound Effects v3 produced the three water recordings in Chrome. Each 
 | [Rail wash](../art-source/audio/rail.wav) | An intimate continuous soft shhh of a surfboard rail slicing through clean green seawater and trailing fine fizzing white bubbles during a gentle carving turn. Steady natural texture, smooth loop, no crashes, no music, no wind and no voice. |
 
 The [reef shorebreak](../art-source/audio/reef-break.flac) and [headland wind and gulls](../art-source/audio/headland.flac) are first-variation ElevenLabs v3 recordings generated in Chrome. The reef loops through a two-second overlap. The 30-second headland recording plays with irregular quiet intervals.
+
+**Plover Point printed controls**
+
+GPT Image supplied the shell audio marks, tool pictograms, enamel signs, paper tickets and the brass mixer and camera hardware. The six screen titles use separate transparent lettering images. The Plover Letterpress font was traced from generated uppercase, lowercase, numeral and punctuation specimens. The bank pointer rotates on its illustrated gauge and the swell plot stamps printed ink at the actual wave samples.
+
+The steering guide uses two independent full-frame prints. For the right turn, the camera sees the rider side-on with both feet on the deck. The sunset headland in Surf controls and the moonlit lineup in Pause were also generated as separate compositions. Sound mixer retains the original Plover Point relief print.

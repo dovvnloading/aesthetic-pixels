@@ -1,0 +1,233 @@
+/* The visible controls use printed artwork. Native inputs supply keyboard and touch behavior. */
+:root {
+  --stock: url("./art/interface/paper.webp");
+  --enamel: url("./art/interface/navy.webp");
+  --ticket: url("./art/interface/ticket.webp");
+  --sign: url("./art/interface/board-sign.webp");
+  --badge: url("./art/interface/enamel.webp");
+  --flag: url("./art/interface/flag.webp");
+  --tab: url("./art/interface/tab.webp");
+  --film: url("./art/interface/film.webp");
+  --brass: url("./art/interface/track.webp");
+  --grip-art: url("./art/interface/fader.webp");
+  --ink: #1f2638;
+  --night: #142038;
+  --signal: #ffdc97;
+}
+.mark { width: 26px; height: 26px; object-fit: contain; flex: none; }
+.wordmark { display: block; width: 100%; height: auto; }
+.intro h1 { width: clamp(270px, 45vw, 820px); max-width: 87vw; margin: 18px 0; }
+.brand .brand-mark { width: 39px; height: 42px; }
+.brand span { border: 0; padding: 0; }
+.ocean-dock, .site-footer nav, .intro-actions, .menu-tools, .pause-secondary { gap: 8px; }
+.ocean-dock, .site-footer { border: 0; border-radius: 0; background: none; }
+.ocean-dock { padding: 0; }
+.ocean-dock button.round, .ocean-dock .light-pill, .site-footer nav button,
+.photo-frame p, .toast, [data-tip]::after {
+  background: var(--badge) center / 100% 100% no-repeat;
+  color: var(--cream); border: 0; box-shadow: none; border-radius: 0;
+}
+.ocean-dock button.round, .ocean-dock .light-pill {
+  display: inline-flex; flex-direction: row; gap: 6px; height: 44px;
+  padding: 5px 15px; width: auto;
+}
+.ocean-dock .dock-legend { display: inline; font-size: 11px; letter-spacing: .02em; text-transform: none; }
+.ocean-dock .round .mark { width: 24px; }
+.site-footer nav button { padding: 4px 15px; min-height: 41px; text-shadow: none; }
+button:is(:hover,:focus-visible) { filter: brightness(1.12); }
+.launch, .launch:hover, .pause-dialog #resume, .gpu-fallback #retry {
+  color: #fff9de; border: 0; border-radius: 0; clip-path: none;
+  background: var(--sign) center / 100% 100% no-repeat; text-shadow: 0 1px 2px #552008;
+  box-shadow: none; justify-content: center; padding: 4px 28px;
+}
+.launch { min-width: 194px; min-height: 59px; }
+.launch .mark:last-child { display: none; }
+.launch:focus-visible { outline: 3px solid #ffe4a0; outline-offset: 2px; }
+.drift-launch { padding: 0 28px 0 13px; border: 0; background: var(--flag) center / 100% 100% no-repeat; }
+.bank-dial { display: grid; place-items: center; background: url("./art/interface/gauge.webp") center / contain no-repeat; }
+#bank-needle { width: auto; height: 64%; transform-origin: center; }
+.surf-prompt, .control-hint, .report {
+  border: 0; background: var(--badge) center / 100% 100% no-repeat;
+  color: var(--cream); padding: 7px 18px;
+}
+body:not(.is-playing) .report { background: var(--badge) center / 100% 100% no-repeat; padding: 6px 16px; }
+.gate-track { background: var(--brass) center / 100% 100%; height: 5px; }
+.gate-track i { background: url("./art/interface/red.webp") center / cover; }
+kbd { border: 0; border-radius: 0; background: var(--ticket) center / 100% 100% no-repeat; color: #211916; text-shadow: none; }
+.touch-controls button, .touch-controls button + button {
+  border: 0; border-radius: 0; background: var(--badge) center / 100% 100% no-repeat;
+}
+.touch-controls button.is-held { background: var(--ticket) center / 100% 100% no-repeat; }
+#touch-left img, [data-left] { transform: scaleX(-1); }
+dialog.ocean-dialog, .gpu-fallback {
+  background: var(--stock) center / 100% 100% no-repeat; color: var(--ink);
+  border: 0; border-radius: 0; scrollbar-color: #995531 #ead5ae;
+}
+dialog.ocean-dialog::backdrop { background: #0c1024aa; }
+.ocean-dialog h2 { width: min(72%, 340px); margin: 10px 0 18px; max-width: none; }
+.ocean-dialog .menu-kicker { color: #79401f; }
+.menu-kicker::before { display: none; }
+.ocean-dialog .dialog-close, .photo-close, .photo-panel .photo-close {
+  width: 44px; height: 44px; padding: 7px; background: none;
+  color: inherit; border: 0; border-radius: 0;
+}
+.dialog-close .mark, .photo-close .mark { width: 26px; height: 26px; }
+dialog.settings-dialog {
+  --print-width: clamp(150px, 17vw, 235px);
+  width: min(704px, calc(100vw - 36px)); max-height: calc(100dvh - 28px);
+  padding: 26px 30px 26px calc(var(--print-width) + 28px);
+}
+.settings-dialog::before {
+  content: ""; position: absolute; inset: 9px auto 9px 9px;
+  width: calc(var(--print-width) - 8px);
+  background: url("./art/point-print.webp") 76% center / auto 100% no-repeat;
+  pointer-events: none;
+}
+.settings-nav { border: 0; gap: 5px; }
+.settings-nav button, .direction-options button, .settings-dialog .monitor-button,
+.pause-dialog .menu-tools button, .pause-dialog .pause-secondary button {
+  border: 0; color: var(--ink); background: var(--ticket) center / 100% 100% no-repeat;
+  padding: 8px 13px;
+}
+.settings-nav button[aria-pressed="true"], .direction-options button[aria-pressed="true"] {
+  color: var(--cream); border: 0; background: var(--badge) center / 100% 100% no-repeat;
+}
+.settings-dialog .monitor-button { background-image: var(--tab); padding-top: 11px; }
+.monitor-button::after, .switch, .setting-row input:checked + .switch {
+  border: none; border-radius: 0; padding: 0; background: url("./art/interface/switch-off.webp") center / contain no-repeat;
+  width: 37px; height: 30px;
+}
+.monitor-button::after { margin: 0; }
+.monitor-button[aria-pressed="true"]::after, .setting-row input:checked + .switch {
+  background: url("./art/interface/switch-on.webp") center / contain no-repeat;
+}
+.switch:after { display: none; }
+.setting-row, .direction-setting { border: 0; }
+.direction-options img { width: 22px; height: 17px; }
+.fader .channel-mark { width: 28px; height: 30px; border: 0; padding: 0; }
+.fader { margin-top: 11px; }
+.fader input, .photo-panel label input { background: none; }
+input[type="range"]::-webkit-slider-runnable-track {
+  border: 0; height: 10px; background: var(--brass) center / 100% 100% no-repeat;
+}
+input[type="range"]::-moz-range-track {
+  border: 0; height: 10px; background: var(--brass) center / 100% 100% no-repeat;
+}
+input[type="range"]::-moz-range-progress { background: transparent; }
+input[type="range"]::-webkit-slider-thumb {
+  width: 23px; height: 22px; margin-top: -6px; border: 0; border-radius: 0;
+  background: var(--grip-art) center / contain no-repeat; box-shadow: none;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 23px; height: 22px; border: 0; background: var(--grip-art) center / contain no-repeat;
+}
+dialog.pause-dialog {
+  background: var(--enamel) center / 100% 100% no-repeat; color: var(--cream);
+  padding: clamp(30px, 6vh, 65px) clamp(22px, 3vw, 45px); width: min(450px, 93vw);
+}
+.pause-dialog .menu-kicker, .light-dialog .menu-kicker { color: var(--signal); }
+.pause-dialog h2 { width: 87%; }
+.pause-print { height: clamp(80px, 24vh, 235px); margin-bottom: 16px; background: url("./art/interface/lineup.webp") center 63% / cover; }
+.pause-dialog .menu-tools, .pause-dialog .menu-tools button + button { border: 0; }
+.pause-dialog .pause-secondary button { background-image: var(--tab); }
+dialog.light-dialog { background: var(--enamel) center / 100% 100%; color: var(--cream); }
+.light-option, .light-option[aria-pressed="true"] {
+  background: var(--film) center / 100% 100% no-repeat;
+  padding: 10px; gap: 6px; border: 0; border-radius: 0; align-items: stretch;
+}
+.light-option::after { display: none; }
+.light-option .light-swatch { position: static; flex: 1; z-index: auto; min-height: 28px; width: 100%; }
+.light-option-copy { text-align: left; padding: 0 6px 8px; }
+.light-option .option-check { padding: 0; width: 29px; height: 29px; border-radius: 0; background: none; top: 13px; right: 13px; }
+dialog.report-dialog { padding: 22px 28px; }
+.report-dialog .menu-kicker { margin: 0; }
+.report-dialog .report-art { margin: 0 0 12px; border: 0; background-size: cover; }
+.break-details > div, .key-guide > div { border: 0; }
+.guide-rails { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 13px; background: none; border: 0; }
+.guide-rails figure { margin: 0; position: relative; }
+.guide-rails figure img { display: block; width: 100%; height: auto; }
+.guide-rails figcaption { position: absolute; bottom: 4%; left: 4%; padding: 2px 12px; color: var(--cream); background: var(--badge) center / 100% 100%; font-size: 11px; }
+.guide-note { border: 0; color: var(--cream); padding: 12px 18px; background: var(--badge) center / 100% 100%; }
+.photo-panel { padding: 12px 24px; border: 0; border-radius: 0; box-shadow: none; background: var(--film) center / 100% 100%; }
+.photo-panel .primary-button { border: 0; border-radius: 0; box-shadow: none; background: none; color: var(--cream); }
+.photo-panel .primary-button .mark { content: url("./art/interface/shutter.webp"); width: 39px; height: 39px; }
+.photo-frame span { border: 0 !important; background: url("./art/interface/finder-corner.webp") center / contain; }
+.photo-frame span:nth-child(2) { rotate: 90deg; }
+.photo-frame span:nth-child(3) { rotate: -90deg; }
+.photo-frame span:nth-child(4) { rotate: 180deg; }
+.photo-frame::after { border: 0; border-radius: 0; box-shadow: none; background: url("./art/interface/compass.webp") center / contain no-repeat; opacity: .72; }
+.photo-frame p { padding: 4px 12px; }
+.gpu-fallback { color: var(--ink); }
+@media (max-width: 760px) {
+  .ocean-dock { gap: 2px; }
+  .ocean-dock button.round, .ocean-dock .light-pill { padding: 6px; width: 42px; min-width: 0; }
+  .ocean-dock .dock-legend, .ocean-dock #light-label { display: none; }
+  .ocean-dock .mark { width: 24px; height: 24px; }
+  .site-footer nav { gap: 4px; }
+  .site-footer nav button { padding: 5px 11px; }
+  .site-footer nav .mark { width: 20px; }
+  .intro h1 { width: min(82vw, 440px); }
+}
+@media (max-width: 610px) {
+  dialog.settings-dialog { padding: 81px 19px 20px; width: min(390px, calc(100vw - 20px)); }
+  .settings-dialog::before { inset: 7px 7px auto; width: auto; height: 61px; background-size: cover; background-position: center 40%; }
+  .settings-dialog .dialog-close { background: var(--stock) center / 100% 100%; }
+  .light-option, .light-option[aria-pressed="true"] { flex-direction: row; align-items: center; height: 95px; }
+  .light-option .light-swatch { width: 38%; flex: none; height: 100%; }
+  .light-option-copy { padding: 0 4px; }
+  .intro-actions { gap: 5px; }
+  .launch { min-width: 0; padding-inline: 21px; min-height: 49px; gap: 5px; }
+  .drift-launch { padding: 0 20px 0 8px; gap: 3px; }
+  .surf-prompt { grid-template-columns: 19px auto; }
+  .surf-prompt img { width: 18px; }
+}
+@media (max-height: 500px) {
+  dialog.ocean-dialog { max-height: calc(100dvh - 12px); }
+  dialog.pause-dialog { max-height: 100dvh; }
+  .pause-print { height: 50px; margin-bottom: 5px; }
+  .pause-dialog h2 { width: 64%; margin-block: 5px; }
+  .fader { margin-top: 3px; }
+  .intro h1 { width: min(40vw, 460px); margin-block: 7px; }
+}
+@font-face {
+  font-family: "Plover Letterpress";
+  src: url("./art/interface/plover-letterpress.woff2") format("woff2");
+  font-display: swap;
+}
+:root {
+  --sans: "Plover Letterpress", sans-serif;
+  --serif: "Plover Letterpress", sans-serif;
+}
+.intro-copy, .light-option-copy strong, .break-details dd { font-style: normal; }
+.intro-copy { font-size: clamp(17px, 1.55vw, 24px); }
+.light-option-copy strong { font-size: clamp(19px, 2.3vw, 32px); }
+.break-details dd { font-size: 20px; }
+.bank-dial { position: relative; }
+#bank-needle { position: absolute; inset: 15% 0; height: 70%; width: 30%; object-fit: contain; margin: auto; }
+.settings-dialog:has([data-section="surf"][aria-pressed="true"])::before {
+  background-image: url("./art/interface/headland.webp"); background-position: 24% center;
+}
+.photo-frame p { background: var(--badge) center / 100% 100%; }
+.brand span, #footer-subtitle span + span { border: 0; }
+.play-heading::before { background: none; }
+.ride-readout { background: var(--badge) center / 100% 100%; padding: 6px 16px; }
+.play-heading .location-line { margin-left: 8px; }
+.fader input::-webkit-slider-thumb {
+  background: var(--grip-art) center / contain no-repeat; height: 22px; width: 23px;
+}
+.light-option-copy small { color: #fff3d5; }
+kbd { background-image: url("./art/interface/gold.webp"); }
+@media (max-height: 500px) and (min-width: 611px) {
+  dialog.settings-dialog { padding-block: 15px; }
+  .settings-dialog h2 { width: 215px; margin-block: 4px 9px; }
+  .settings-dialog .setting-row { padding-block: 4px; }
+  .settings-dialog .direction-setting { padding-block: 4px; }
+  .settings-dialog .dialog-footnote { margin-top: 6px; }
+  .settings-dialog .fader input { height: 18px; }
+  .settings-dialog .fader { margin-top: 4px; }
+}
+.direction-setting { grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
+.direction-options button { white-space: nowrap; }
+@media (max-width: 360px) {
+  .direction-options button { padding-inline: 6px; }
+}
