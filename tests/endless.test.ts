@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Vector3} from 'three';
 import {EndlessRun,courseGate} from '../src/sim/endless.ts';
-import {coastLine,endlessField,OCEAN_TILE} from '../src/sim/endless-wave.ts';
+import {coastLine,endlessField,OCEAN_TILE,swellFront} from '../src/sim/endless-wave.ts';
 import {crestSurface} from '../src/sim/waves.ts';
 import {EndlessCamera} from '../src/render/endless-camera.ts';
 import {hullContactSampler} from '../scripts/hull-contact.ts';
@@ -63,6 +63,25 @@ test('neighboring swell fronts can peel at different times on both breaks',()=>{
     }
     assert.ok(Math.min(...differences)<-.45 && Math.max(...differences)>.45);
     assert.ok(Math.max(...shifts)-Math.min(...shifts)>5);
+  }
+});
+
+test('spilling crests travel shoreward on a continuous face on both breaks',()=>{
+  for(const d of sides)for(const lane of [-1,0,1]){
+    for(let tick=0;tick<180;tick++){
+      const z=-16.75,t=tick/9,x=swellFront(z,t,d,lane);
+      const advance=(swellFront(z,t+.25,d,lane)-x)*d;
+      assert.ok(advance>.28 && advance<.90);
+      assert.ok(Math.abs(x-swellFront(z+OCEAN_TILE,t,d,lane-11))<1e-8);
+      const sample=(at:number)=>endlessField(x+at*d,z,t,d);
+      assert.ok(Math.abs(sample(0).face)<1e-7);
+      assert.ok(sample(0).height-(sample(-8).height+sample(8).height)/2>.25);
+      for(let i=-10;i<10;i++){
+        const a=sample(i),b=sample(i+.10);
+        assert.ok(Math.abs(b.height-a.height)<.123);
+        assert.ok(Math.abs(b.face-a.face-.10)<1e-7);
+      }
+    }
   }
 });
 

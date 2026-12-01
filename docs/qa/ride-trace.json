@@ -7,7 +7,7 @@
     "src/sim/surf.ts": "a0b99ef0305c207f1009e1bd6ca740e3c2ab9fb3d5c9af33849b76c08c563574",
     "src/sim/hull.ts": "7ec1cae77e6489e164f3f4b0d79d8b476521e2dbccd1f7a5b6dc4a1c6526ffe5",
     "src/sim/board-shape.ts": "a46e3ab9b534b5e39bf1762ec7031dea5838667fc77146d09965ac599bcad4e4",
-    "src/sim/waves.ts": "31bd1172620a9668091f205cd7457bc2b4c8a5693977fa74335f7fe3f3339656",
+    "src/sim/waves.ts": "bb2f4458636dd56eaf8a4556e7b54316081286a5ea27a0b0e3fa2f5d53202e38",
     "src/render/longboard.ts": "8e21293ce744670b2d2797656165d7b2dbf86de73d421a90bdcddf8c27525d37",
     "src/qa/replay-input.ts": "411f5124c17d371dafd2200101971f861f2b8f80ebdb5e9d754e4be12e48c5bc",
     "scripts/hull-contact.ts": "3cde37569a79c969d4dceb072e74a2a31c6cd0be5dbf4753106e6d4a719f7c42",

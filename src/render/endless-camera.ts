@@ -22,7 +22,7 @@ export class EndlessCamera {
     const center=coastLine(s.rideDistance);
     const targetX=s.x-MathUtils.clamp(s.x-center,-room,room);
     this.x+=(targetX-this.x)*(cut?1:1-Math.exp(-6*dt));
-    const azimuth=(intro?.30:narrow?.015:.065)*d;
+    const azimuth=(intro?.34:narrow?.065:.205)*d;
     const eye=this.lens.position;
     const cx=this.x+(intro&&!narrow?1.1*d:0),cz=s.z-.45;
     eye.set(cx+Math.sin(azimuth)*span,0,cz+Math.cos(azimuth)*span);
@@ -31,8 +31,8 @@ export class EndlessCamera {
     let floor=crestSurface(eye.x,eye.z,s.time,d,true)+.85;
     for(const a of [-1.25,0,1.55]){
       const x=s.x+a*Math.sin(s.yaw),z=s.z+a*Math.cos(s.yaw),y=s.y+a*Math.sin(s.pitch)+.18;
-      for(let i=1;i<=16;i++){
-        const u=i/16,h=crestSurface(x+(eye.x-x)*u,z+(eye.z-z)*u,s.time,d,true);
+      for(let i=1;i<=24;i++){
+        const u=i/24,h=crestSurface(x+(eye.x-x)*u,z+(eye.z-z)*u,s.time,d,true);
         floor=Math.max(floor,y+(h+.05-y)/u);
       }
     }

@@ -2,7 +2,17 @@
 
 ## Endless surfing
 
-### Gameplay water
+### Spilling swells
+
+The reported frame and the new daylight capture show the production gameplay camera at 16 m with the same crop. Two crossing swell trains move shoreward. The sharper leading slopes carry broken, aerated crests and slower surface films drain behind them. This geometry also drives the board and buoys. [Compare the 16 m frames](plover-point/spilling-swell-comparison.jpg)
+
+The 20.2-second continuous keyboard ride was recorded from the standalone build at 1440 x 810 with the stereo game mix. It shows the board climbing a foaming face, turning across the shoulder and settling into the trough between sets. Playback follows the original gameplay clock. [Watch the ride](plover-point/spilling-surf.mp4)
+
+The new rendering regression isolates the crest material at the same instant on each break. More than 67,000 of 360,000 pixels changed when that material was removed in the local desktop check. Translating the same frame by the 2,048 m ocean origin produced a mean channel difference below 0.06 on the 0-255 scale. The simulation also checks crest travel and slope continuity. On both rails the board and rider stayed in frame through 680 simulated seconds per break.
+
+At 1280 x 720, desktop Chrome on an RTX 3060 Ti recorded a 16.7 ms median frame interval and a 16.8 ms 95th percentile. Median GPU time measured 2.57 ms over 64 samples, compared with 1.99 ms for the previous branch build in the same session. Mobile controls and framing were checked in Chromium touch emulation.
+
+### Earlier surface pass
 
 The same keyboard carve was captured from the production gameplay camera in daylight, golden hour and moonlight. The seventeen-second film runs at 30 frames per second. Each comparison pairs identical simulation ticks, inputs and camera settings. [Watch the water at normal speed](plover-point/ocean-surface.mp4) · [Compare the matched frames](plover-point/ocean-surface-comparison.jpg)
 
@@ -18,12 +28,12 @@ The release starts with the rider standing on the board. The first pair of flags
 
 | Check | Result |
 | --- | --- |
-| One hour of simulated play with hands off | 23,639.8 m, 376 gates made and 280 missed. The run continued through 11 ocean-origin changes. |
-| One hour of simulated Drift on the opposite break | 23,960.5 m and all 665 gates made in a single run. |
+| One hour of simulated play with hands off | 23,796.3 m, 379 gates made and 282 missed. The run continued through 11 ocean-origin changes. |
+| One hour of simulated Drift on the opposite break | 24,133.2 m and all 670 gates made in a single run. |
 | Miss and recover with the keyboard | Three consecutive misses, then a successful fifth gate. Only a deliberate New run returned distance to zero. |
 | Cross the first ocean-origin change in the browser | Between 2,047.31 m and 2,048.54 m the rider, foam trail and next pair stayed in view. Drift carried its 57-gate streak through the crossing and made gate 58. |
 | Hold and reverse both rails | The 30, 60 and 144 fps simulations produced identical trajectories and gate counts. |
-| Hull and camera | In 680 simulated seconds per break, the sampled center deck stayed at least 1.07 cm above the rendered water, with the keel in contact. Both ends of the board and the rider's upper body stayed in frame at desktop, portrait and landscape aspect ratios. |
+| Hull and camera | In 680 simulated seconds per break, the sampled center deck stayed at least 1.14 cm above the rendered water, with the keel in contact. Both ends of the board and the rider's upper body stayed in frame at desktop, portrait and landscape aspect ratios. |
 
 The normal-speed clip shows the actual title button, a pass through the first pair, a left turn that misses the second, and a right turn to make the third. The clip uses the gameplay camera and records one frame per 1/30 s. [Play the keyboard run](plover-point/endless-surf.mp4)
 

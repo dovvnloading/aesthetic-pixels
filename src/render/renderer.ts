@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SurfCamera, type CameraOptions } from './surf-camera.ts';
 import type { SurfState } from '../sim/surf.ts';
 import { createWhitewater } from './whitewater.ts';
+import {createRailSpray} from './rail-spray.ts';
 import { createWater } from './water.ts';
 import { createRider } from './rider.ts';
 import type { loadSurfer } from './surfer.ts';
@@ -16,8 +17,8 @@ import { createGulls } from './wildlife.ts';
 import type { LightMode, StudyMode, Paintings } from './paint.ts';
 
 const look = {
-  day:  { foam:[.96,.97,.88], glass:[.20,.73,.65], deep:[.033,.32,.405], glint:[2.65,2.05,1.20], lightUV:[.059,.215], tint:[1,1,1] },
-  dusk: { foam:[1,.80,.72], glass:[.29,.48,.55], deep:[.085,.155,.255], glint:[4.2,1.75,.54], lightUV:[.062,.426], tint:[.96,.78,.76] },
+  day:  { foam:[.98,.98,.91], glass:[.205,.725,.655], deep:[.024,.237,.347], glint:[2.65,2.05,1.20], lightUV:[.059,.215], tint:[1,1,1] },
+  dusk: { foam:[1,.83,.77], glass:[.29,.46,.56], deep:[.079,.115,.244], glint:[4.2,1.75,.54], lightUV:[.062,.426], tint:[.96,.78,.76] },
   moon: { foam:[.64,.78,.90], glass:[.085,.41,.51], deep:[.017,.093,.203], glint:[1.35,1.62,1.83], lightUV:[.200,.085], tint:[.59,.67,.85] },
 };
 const smooth=(rate:number,dt:number)=>1-Math.exp(-rate*dt);
@@ -31,6 +32,7 @@ export class CoastalRenderer {
   private buoys:ReturnType<typeof createCourseBuoys>;
   private camera=this.view.lens;
   private lip:ReturnType<typeof createWhitewater>;
+  private railSpray:ReturnType<typeof createRailSpray>;
   private sea:ReturnType<typeof createWater>;
   private actor:ReturnType<typeof createRider>;
   private sky=new THREE.HemisphereLight(0xfff4de,0x88bbb1,1.65);
@@ -53,6 +55,7 @@ export class CoastalRenderer {
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
     this.renderer.setClearColor(0x598f9a);
     this.sea=createWater(art);this.lip=createWhitewater(art,this.sea.uniforms);this.actor=createRider(surfer);
+    this.railSpray=createRailSpray(art.breakerFoam,this.sea.uniforms.foamColor);
     this.spindrift=createCrestSpray(this.sea.uniforms);
     this.reflection=createRiderReflection(this.sea.uniforms);
     this.actor.rider.traverse(object=>object.layers.enable(1));
@@ -68,6 +71,7 @@ export class CoastalRenderer {
     this.renderer.shadowMap.enabled=true;
     this.renderer.shadowMap.type=THREE.PCFShadowMap;
     this.scene.add(this.sun.target);
+    this.scene.add(this.railSpray.mesh);
     this.scene.add(this.sea.backdrop,this.sea.water,this.wake.mesh,...this.lip.sheets,this.spindrift.points,...this.gulls.birds,this.sky,this.sun,this.actor.rider,this.spray.points);
     this.setLight('day');this.resize();
   }
@@ -127,6 +131,7 @@ export class CoastalRenderer {
     this.sun.target.position.set(s.x,s.y,s.z);
     this.sun.position.set(s.x-5,s.y+9,s.z+3);
     this.actor.update(s);this.spray.update(s,delta,this.canvas.height);
+    this.railSpray.update(s,delta);
     this.wake.update(s,delta,u.foamColor.value);
     this.spray.color.value.copy(u.foamColor.value);
     this.previousNight+=((this.light==='moon'?1:0)-this.previousNight)*blend;

@@ -1,6 +1,6 @@
 # Plover Point art direction
 
-The camera looks across the moving face toward the headland. The stable lighthouse gives riders a reference as they move. Water geometry, rider contact, the rolling lip and the rail wash follow the reef simulation. The whitewater material uses a painted surface texture and a grayscale foam breakup mask. Distant gulls, spray and the night beacon animate separately.
+The camera looks across the moving face toward the headland. The stable lighthouse gives riders a reference as they move. The endless swells and the hull share a continuous moving surface. Foam spills across its forward face, older films drain behind it and a loaded rail throws water across the wake. Distant gulls, spray and the night beacon animate separately.
 
 | Asset | Local file |
 | --- | --- |
@@ -25,6 +25,38 @@ The built-in GPT Image tool supplied both material plates. The [wind ripple map]
 **Submerged reef colour plate**
 
 > Seamless square material texture for the submerged reef in a painterly Pacific surfing game. Orthographic top-down look THROUGH four to seven metres of very clear coastal water at a mottled sandy sandstone reef. Render underwater diffuse colour and refracted light only. A beautiful restrained marine palette, broad quiet fields of smoked petrol blue, duck-egg green and peacock teal, pockets of luminous honeyed sea glass. Large irregular silt and soft reef patches with faint, delicate, BROKEN threads and softly focused small bands of sunlight crossing a few of the lighter sand patches at varying scales. Think of sunlight swimming over the sandy bottom of a California point break. Natural, sophisticated plein-air colour and extremely fine irregular hand-painted tonal variation, soft water-column haze, subtle glancing diagonals. Mostly clean water with expansive quiet areas. All four edges should tile. No surface waves, no white surf, no sky reflections, no white lines over everything, no foreground objects, fish, swimmers or horizon, no grids, symbols or text. Pure straight-down square underwater diffuse texture, colour data, edge to edge.
+
+## Spilling reef break
+
+Aerated water spilling down the wave face, breaking into patches across the shoulder and feathering the sheet thrown by the rail. [Material](../src/art/breaker-foam.webp)
+
+Final GPT Image prompt
+
+> Production ocean VFX material, square seamless tile. Extreme overhead macro photograph of the aerated tumbling foam skin of a powerful Pacific spilling breaker, a two-metre patch filling the entire frame. Ivory nacreous liquid folds and frothy raised irregular ridges, softly self-shadowed pale aquamarine undersides, green-blue cavities and dark slender water windows. Groups of small translucent glistening bubbles trapped along the larger irregular seams, smooth sheets pulling apart into branching filaments. Strong scale variation: 5 to 9 big asymmetrical rumpled folds across the tile with many finely resolved bubbles within them. Approximately 55 percent foam, 45 percent darker blue-green pockets. Sophisticated sunlit painterly realism suitable for a premium hand-painted coastal game, quiet pearly highlights without clipping, soft diffuse light from above. This is a physically usable foam albedo and density texture, straight down, full bleed, repeats on all four sides. No shoreline, rocks, horizon, separate waves, perspective, panels, text or symbols. No uniform Voronoi pattern, no dry snow, no cotton clouds, no soap suds on land.
+
+Four transparent spray shapes for fine windblown water from the active crests. [Material](../src/art/crest-plumes.webp)
+
+Final GPT Image prompt
+
+> A professional four-variation VFX sprite atlas of REAL WATER SPRAY. Square transparent RGBA, exactly 2 columns by 2 rows, four equally sized cells, no visible grid. Each cell holds one separate isolated windblown breaker splash seen from the side, all grounded at the same relative baseline near the bottom of their own cell. Splash is broad and low, thrown from left toward right by ocean wind: fine torn threads of pearl-white seawater arc upward, disintegrating into hundreds of tiny sharply resolved beads at the edge and a light translucent veil between them. A more solid wet, low irregular tongue of pale sea-green foam at the foot. Four different silhouettes: a compact crown; a raked diagonal sheet; a low thin lace fan; a soft burst of backlit sea dust. Airy, asymmetrical, very fine scale, high-speed marine photography with refined painterly tonality. Each cutout has transparent padding on every side and does not touch any other cell. Neutral lighting. Empty space and fine mist must genuinely be transparent or semitransparent. No black matte, no coloured backdrop, no checkerboard, no flat water plane, no ocean surface or horizon, no type, no effect labels, no clouds or smoke.
+
+Refracted light inside the moving wave face. [Material](../src/art/wave-glass.webp)
+
+Final GPT Image prompt
+
+> A seamless square material tile of transmitted light INSIDE a clear Pacific wave, entirely filled by seawater. View normal to a cropped moving sheet of transparent sea glass, looking through its thickness. Deep cobalt and peacock blue shadows opening into flowing emerald, jade and sunlit aquamarine. Long soft broken optical caustic folds climb in gently warped diagonals through the water, crossing at different scales; tiny sporadic suspended air beads, wisps of aerated teal beneath the skin. Sophisticated and luminous like a masterful coastal oil painting made from a high speed surf photograph. Optical depth, restrained amber glimmers, flowing translucent gradients and subtle sharp caustic edges separated by deep restful color. The large motifs are irregular and organic. This tile is an interior radiance material for the face of a wave, repeatable in both axes. Edge to edge continuous underwater colour with no bands at the edges. No white crest, surface foam sheet, silhouettes, floor, reef, animals, sky, shore, horizon, symbols or lettering. No turquoise stone or cracks, no decorative filigree.
+
+Short crossing waves. The original grayscale height painting was made periodic and its two spatial derivatives were packed into red and green. Blue stores height. [Material](../src/art/cross-sea.webp)
+
+Final GPT Image prompt
+
+> A single seamless square game material HEIGHT MAP of moving open ocean water, perfectly orthographic overhead, 1k technical grayscale displacement texture. Represents an eight metre patch of California sea between incoming swells on a light breeze. Cross seas: dozens of medium, gently rounded, three dimensional irregular diamond and crescent wavelets. Crests fork, meet at different angles, peter out into open still areas and reform; scalloped short rounded peaks, complicated, natural, directional but NEVER a field of straight parallel ridges. Varied sizes about 0.25 to 1.4 metres. Beautiful ocean surface model, not cellular foam, not hammered metal, not Perlin noise; show the subtle natural balance of overlapping wind sea, patchy capillary waves, broad troughs. Encode ONLY height as diffuse gray value: higher smooth small crests are light gray, troughs dark charcoal. Full tonal range, soft transitions, black and white linear height field with absolutely no cast shadows, glints, lighting, horizon, foam, bubbles, ripples radiating in circles, grid, shore, boats, text, border, sky or color. All sides tileable; uniformly overhead with no perspective or scale drop-off.
+
+The shoreward edge of the spilling foam and its trailing lace. [Crest coverage](../src/art/spilling-crest.webp)
+
+Final GPT Image prompt
+
+> A seamless edge-to-edge material atlas for a high-end ocean game, square 1024px image. This is a technical FOAM COVERAGE MASK, monochrome luminance on perfectly solid black water. Orthographic straight down, not a side view. One long naturally spilling ocean breaker crosses from left to right through the horizontal middle of the image. Its top boundary is a thin, crooked, feathered, discontinuous foam comb, organically stepping up and down between 25% and 45% height. The crest breaks in little staggered clusters and tapers away on some stretches. IMMEDIATELY BELOW the comb is irregular thick pearly white turbulent foam with many small dark water holes, squeezed narrow in some places and wide in others, separated into separate breaking segments. From there streamers of lace and small islands of bubbles trail DOWN toward the bottom: hundreds of interconnected meandering fine curvilinear threads around broad black windows, finally eroding to sparse wisps and bare water. Top 17% and bottom 8% should both be BLACK. Variations in width along the crest, asymmetric and extremely natural, like real photographed coastal surf viewed by drone, premium VFX material, micro-bubble and entrained foam detail at multiple scales. The foam connects seamlessly edge-to-edge horizontally. Black is no foam, white is dense bright foam, gray is thin aerated film. No text, no sky, nothing blue, no blue water, shadows, slate, strip dividing lines, snow, horizon, cliffs or objects. A single straight-down texture with a SPILLING ocean whitecap spanning its middle.
 
 ## Endless course buoys
 

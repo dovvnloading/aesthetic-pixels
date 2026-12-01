@@ -7,8 +7,13 @@ import foamBreakup from '../art/foam-breakup.webp';
 import windRipples from '../art/wind-ripples.webp';
 import reefBed from '../art/reef-bed.webp';
 import buoy from '../art/course-buoy.webp';
+import breakerFoam from '../art/breaker-foam.webp';
+import waveGlass from '../art/wave-glass.webp';
+import crestPlumes from '../art/crest-plumes.webp';
+import crossSea from '../art/cross-sea.webp';
+import spillingCrest from '../art/spilling-crest.webp';
 
-export const art = { day, dusk, moon, foamBreakup, seaLace, windRipples, reefBed, buoy };
+export const art = { day, dusk, moon, foamBreakup, seaLace, windRipples, crossSea, reefBed, breakerFoam, waveGlass, crestPlumes, spillingCrest, buoy };
 export type LightMode = 'day' | 'dusk' | 'moon';
 export type StudyMode = 'a' | 'b' | 'c';
 
@@ -20,8 +25,9 @@ export async function loadPaintings() {
     texture.flipY = false;
     texture.colorSpace = THREE.NoColorSpace;
     if(name==='buoy'){texture.flipY=true;texture.colorSpace=THREE.SRGBColorSpace}
-    if (name === 'seaLace' || name === 'foamBreakup' || name === 'reefBed') texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
-    if (name === 'windRipples') {
+    if(name==='spillingCrest'){texture.wrapS=THREE.MirroredRepeatWrapping;texture.anisotropy=4}
+    if (['seaLace','foamBreakup','reefBed','breakerFoam','waveGlass'].includes(name)) texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
+    if (name === 'windRipples' || name === 'crossSea') {
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
       texture.anisotropy = 4;
     }

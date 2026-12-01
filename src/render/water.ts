@@ -48,6 +48,8 @@ export function createWater(art: Paintings) {
     night: {value:0}, coastA: { value: art.day }, coastB: { value: art.day }, lightMix: { value: 1 },
     frame: { value: new THREE.Vector4(1, 1, 0, 0) },
     surfaceMap: { value: art.seaLace }, foamMap: { value: art.foamBreakup }, windRipples:{value:art.windRipples},reefBed:{value:art.reefBed},
+    breakerFoam:{value:art.breakerFoam},spillingCrest:{value:art.spillingCrest},crestPlumes:{value:art.crestPlumes},
+    waveGlass:{value:art.waveGlass},crossSea:{value:art.crossSea},
     time: { value: 0 }, direction: { value: 1 },
     foamColor: { value: new THREE.Vector3(.94, .96, .87) },
     glassColor: { value: new THREE.Vector3(.14, .65, .65) },
@@ -88,16 +90,17 @@ export function createWater(art: Paintings) {
       uniform float time, direction;uniform vec3 waterLight;
       varying vec4 wave;
       varying vec3 world, baseProjection;
-      varying vec2 gradient;
+      varying vec2 gradient,crossing;
       varying float acrossCourse,sunlit;
       ${WAVE_GLSL}
       ${seaDistanceGLSL}
       void main(){
         vec3 p = (modelMatrix * vec4(position,1.)).xyz;
         wave=waveInfo(p.xz,time,direction);
-        float raw=endless>.5?(p.x-endlessCrest(-p.z,time,direction))*direction:p.z-reefCrest(p.x*direction,time,0.);
-        float spacing=endless>.5?28.:52.;
-        acrossCourse=wave.y+spacing*floor(raw/spacing+.5);
+        float raw=p.z-reefCrest(p.x*direction,time,0.);
+        acrossCourse=endless>.5?swellPhase(p.xz,time,direction)/swellK:wave.y+52.*floor(raw/52.+.5);
+        float lon=-p.z*coastK,offshore=(p.x-coastLine(-p.z))*direction;
+        crossing=vec2(crossSwellPhase(lon,offshore,time),spillEdge(lon,offshore,time,wave.z));
         float distanceFade=swellAtRange(length(p.xz-cameraPosition.xz));
         float blocker=waveHeight(p.xz+waterLight.xz*4.6,time,direction);
         sunlit=mix(1.,smoothstep(-.32,.48,wave.x+4.6*waterLight.y-blocker),distanceFade);
@@ -113,7 +116,7 @@ export function createWater(art: Paintings) {
       ${frameGLSL}
       ${coastMaskGLSL}
       ${surfaceLightGLSL}
-      uniform sampler2D foamMap,surfaceMap;
+      uniform sampler2D foamMap,surfaceMap,breakerFoam,spillingCrest;
       uniform float time, direction, study,courseOffset,endless;
       uniform vec4 buoyPairs[2];
       uniform vec3 nextGate;
@@ -122,7 +125,7 @@ export function createWater(art: Paintings) {
       uniform vec2 rider, heading;
       varying vec4 wave;
       varying vec3 world, baseProjection;
-      varying vec2 gradient;
+      varying vec2 gradient,crossing;
       varying float acrossCourse,sunlit;
       void main(){
         vec2 screen = vec2(.5,-.5)*baseProjection.xy/baseProjection.z+.5;
@@ -135,23 +138,64 @@ export function createWater(art: Paintings) {
 
         // Foam moves with the crest, spills down its face and separates into
         // smaller films. Resolve the wave index per pixel across the trough.
-        float spacing=endless>.5?28.:52.;
+        float spacing=endless>.5?32.:52.;
         float face=acrossCourse-spacing*floor(acrossCourse/spacing+.5);
         float alongCrest=endless>.5?p.y:p.x*direction;
         vec2 foamUV=vec2(alongCrest,face)*vec2(.096,.135)+vec2(time*.031,-time*.145);
         vec3 broad=texture2D(foamMap,vec2(alongCrest*.043-time*.015,face*.061-time*.035)).rgb;
         vec3 lace=texture2D(foamMap,foamUV+.19*broad.r).rgb;
-        float film=texture2D(surfaceMap,foamUV*1.65+vec2(.26*broad.r,.14*lace.g)).r;
-        float lip=face-(broad.r-.49)*1.85;
-        float activity=smoothstep(.12,.82,wave.z+.32*(broad.r-.46))*wave.w;
-        float froth=exp(-lip*lip/1.25)*activity;
-        float spill=smoothstep(-4.8,-.35,lip)*(1.-smoothstep(.5,3.7,lip))*activity;
-        float laceMask=smoothstep(.21,.75,film);
-        float air=froth*(.39+.61*lace.r)+spill*(.22*lace.r+.78*laceMask);
-        float lines=laceMask*wave.w*(.27*activity+.07)*exp(-abs(lip)*.18);
-        vec3 aerated=mix(glassColor,foamColor,.32);
-        color=mix(color,aerated,spill*.28);
-        color=mix(color,foamColor*(.81+.10*lace.r+.09*sunlit),clamp(air+lines,0.,.96));
+        if(endless>.5){
+          // Fresh water spills down the leading face. A crest outruns the
+          // older films, which stretch out and drain on its trailing side.
+          float compression=wave.z;
+          float burst=clamp(compression+.25*(broad.r-.49),0.,1.);
+          float front=face-.47*crossing.y-.72*(broad.r-.45)-.19*sin(alongCrest*1.12-time*1.31);
+          float width=3.8+5.2*burst;
+          float shear=.019*sin(alongCrest*.91+time*.72)+.039*(lace.g-.48);
+          vec2 foamCoord=vec2(.069*(alongCrest+.58*time)+.078*broad.g,.399+front/width+shear);
+          float comb=texture2D(spillingCrest,foamCoord).r;
+          float previous=texture2D(spillingCrest,vec2(foamCoord.x*.79-.23+.016*time,
+            .47-(front+2.4+1.2*broad.g)/(width*1.65))).r;
+          float older=smoothstep(.3,3.7,-front)*(1.-smoothstep(6.,12.,-front));
+          vec3 bubbles=texture2D(breakerFoam,vec2(alongCrest*.235-time*.039,front*.25-time*.19)+.16*broad.rg).rgb;
+          float cap=smoothstep(.085,.78,comb)*smoothstep(.06,.80,burst);
+          float residue=texture2D(surfaceMap,p*.145+vec2(-.024,.018)*time+.11*broad.rg).r;
+          float remnants=previous*older*(.08+.55*burst)*(.42+.76*residue);
+          float crossFace=(crossing.x-6.2831853*floor(crossing.x/6.2831853+.5))/.31;
+          float second=0.;
+          if(abs(crossFace)<3.8){
+            float opportunity=smoothstep(.46,.89,broad.r+.24*compression)*smoothstep(.25,3.5,abs(face));
+            vec2 secondaryUV=vec2(.113*dot(p,vec2(.75,-.66))-.024*time+.13*lace.g,.397+crossFace/4.2);
+            second=texture2D(spillingCrest,secondaryUV).r*opportunity*.62;
+          }
+          float foam=clamp(cap*(.80+.27*bubbles.g)+remnants+second,0.,.985);
+          float backlit=exp(-front*front/8.2)*(.22+.78*compression);
+          float cells=texture2D(waveGlass,vec2(alongCrest*.081+.017*time,front*.15-.047*time)+.12*broad.rg).g;
+          color=mix(color,glassColor*(.99+.39*cells),backlit*(.09+.14*cells));
+          vec3 shadowFoam=mix(deepColor,foamColor,.61);
+          vec3 chalk=mix(shadowFoam,foamColor,.25+.71*bubbles.g)*(.94+.06*sunlit);
+          // Light catches the seaward edge of coarse bubbles and falls
+          // away inside the little cavities between them.
+          vec2 toSun=vec2(waterLight.z*.006,waterLight.x*direction*.012);
+          float relief=comb-texture2D(spillingCrest,foamCoord+toSun).r;
+          chalk=mix(chalk,foamColor,clamp(.12+1.18*relief+.21*bubbles.r,0.,.86));
+          chalk*=1.-.18*max(0.,-relief);
+          float aeration=exp(-(front-1.0)*(front-1.0)/(1.6+3.*burst))*burst*(.21+.27*bubbles.g);
+          color=mix(color,mix(glassColor,foamColor,.33),aeration);
+          color=mix(color,chalk,foam);
+        }else{
+          float film=texture2D(surfaceMap,foamUV*1.65+vec2(.26*broad.r,.14*lace.g)).r;
+          float lip=face-(broad.r-.49)*1.85;
+          float activity=smoothstep(.12,.82,wave.z+.32*(broad.r-.46))*wave.w;
+          float froth=exp(-lip*lip/1.25)*activity;
+          float spill=smoothstep(-4.8,-.35,lip)*(1.-smoothstep(.5,3.7,lip))*activity;
+          float laceMask=smoothstep(.21,.75,film);
+          float air=froth*(.39+.61*lace.r)+spill*(.22*lace.r+.78*laceMask);
+          float lines=laceMask*wave.w*(.27*activity+.07)*exp(-abs(lip)*.18);
+          vec3 aerated=mix(glassColor,foamColor,.32);
+          color=mix(color,aerated,spill*.28);
+          color=mix(color,foamColor*(.81+.10*lace.r+.09*sunlit),clamp(air+lines,0.,.96));
+        }
         // Only wetted rails displace water. The aft wash breaks up in world
         // space while the board pulls away from the spray left on its old track.
         vec2 rel=world.xz-rider,axis=heading;

@@ -65,7 +65,7 @@ export function coastlineTexture(day:HTMLImageElement){
 // Perspective compresses the intervals between offshore swell lines. Each
 // moving line has its own peeling, short-lived crests and trailing foam.
 export const distantSurfGLSL=`
-uniform sampler2D shoreline,surfReference;
+uniform sampler2D shoreline,surfReference,breakerFoam;
 uniform vec3 foamColor;
 float surfNoise(float x,float seed){
   float i=floor(x),f=fract(x);
@@ -110,7 +110,9 @@ vec3 coastalWater(vec2 uv,float t){
                   *(1.-smoothstep(8.,28.,localDepth));
   float erase=max(reef,shoreFoam);
   float cleanY=481.+71.*smoothstep(810.,1620.,pixel.x)+.52*depth+1.5*wake;
-  vec3 under=paint(vec2(uv.x+drift.x,cleanY/941.));
+  vec2 cleanUV=vec2(uv.x+drift.x,cleanY/941.);
+  vec3 under=.48*paint(cleanUV)+.28*paint(cleanUV+vec2(.0051,.0034))
+             +.24*paint(cleanUV-vec2(.0063,.0026));
   water=mix(water,under,erase);
   // Sparse opposing sets of painted crests. The lane recedes in perspective,
   // while each crest peels, spreads and spends itself at a different time.
@@ -128,7 +130,8 @@ vec3 coastalWater(vec2 uv,float t){
     float center=.30+.15*seed+.23*age;
     float extent=(.32+.24*seed)*(.55+.75*age);
     float along=(u-center)/extent+.5;
-    float level=3.+lane*lane*2.5+5.*seed+age*(4.+lane*1.8);
+    float bend=sin(4.3*along+2.7*seed+age)+.28*sin(11.6*along+3.7*age);
+    float level=3.+lane*lane*2.5+5.*seed+age*(4.+lane*1.8)+(.55+.36*lane)*bend;
     float scale=(.48+lane*.20)*(.50+life*.50);
     float v=(depth-level)/scale;
     if(along<=0. || along>=1. || v< -7. || v>8.)continue;
@@ -139,9 +142,14 @@ vec3 coastalWater(vec2 uv,float t){
     float sy=(brushIndex<1.?425.:brushIndex<2.?427.:429.)+v+.9*sin(along*7.+age*5.);
     vec3 brush=texture2D(surfReference,vec2(sx,sy)/vec2(1672.,941.)).rgb;
     float ink=smoothstep(.43,.85,brush.r)*smoothstep(-6.,-2.8,v)*(1.-smoothstep(3.5,7.,v));
-    float edge=smoothstep(0.,.18,along)*(1.-smoothstep(.80,1.,along));
-    froth=max(froth,ink*edge*life);
-    greenFace=max(greenFace,edge*life*(1.-smoothstep(1.,6.,abs(v-1.)))*(1.-ink));
+    float edge=smoothstep(0.,.20,along)*(1.-smoothstep(.73,1.,along));
+    vec3 air=texture2D(breakerFoam,vec2(along*1.77+.31*seed-.088*t,v*.107-.14*t)).rgb;
+    float peel=smoothstep(-.28,.25,.24+age*1.22-along);
+    float comb=ink*(.63+.37*air.g);
+    float cap=(1.-smoothstep(.18,1.72,abs(v+.31*bend)))*(.51+.46*air.r);
+    float wash=smoothstep(.7,1.7,v)*(1.-smoothstep(2.0,6.3,v))*smoothstep(.39,.77,air.r);
+    froth=max(froth,edge*life*peel*(max(comb,cap)+.42*wash));
+    greenFace=max(greenFace,edge*life*(1.-smoothstep(.8,6.,abs(v-1.)))*(1.-comb));
   }
   float haze=mix(.50,.94,smoothstep(2.,19.,depth));
   // Smaller lines run in towards the rocks and break in the shallows.

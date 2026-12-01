@@ -79,14 +79,8 @@ export function waterHeight(x:number,z:number,time:number,direction:1|-1,endless
 
 /** Upper surface of the reef and its peeling lip along a camera sightline. */
 export function crestSurface(x:number,z:number,time:number,direction:1|-1,endless=false){
-  const wave=endless?endlessField(x,z,time,direction):field(x,z,time,direction);
-  if(endless){
-    // Cover the rendered whitewater arc, including its 12 mm surface offset.
-    // Horizontal chop can move the sheet up to 0.56 m off the crest.
-    if(wave.face< -1.02||wave.face>3.45)return wave.height;
-    const swellAtCrest=wave.energy*Math.exp(wave.face*wave.face/169);
-    return wave.height+.012+1.22*(.022+.065*wave.breaking)*swellAtCrest;
-  }
+  if(endless)return endlessField(x,z,time,direction).height;
+  const wave=field(x,z,time,direction);
   // The whitewater sheet extends from the crest to at most 3.4 m shoreward.
   const lip=smoothstep(-1.05,-.25,wave.face)*(1-smoothstep(1.8,3.5,wave.face));
   return wave.height+lip*wave.breaking*wave.energy*.46;

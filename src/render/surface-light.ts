@@ -1,7 +1,7 @@
 // All material coordinates are in metres. The ripple texture stores the two
 // signed slopes of the GPT-painted height field in RG and its elevation in B.
 export const surfaceLightGLSL = /* glsl */ `
-uniform sampler2D windRipples,reefBed;
+uniform sampler2D windRipples,crossSea,reefBed,waveGlass;
 uniform sampler2D riderReflection;
 uniform mat4 reflectionProjection;
 uniform vec4 reflectionPlane;
@@ -12,21 +12,21 @@ vec3 windField(vec2 p,float t,float range,float waveHeight){
   // Wind waves travel over an oscillating patch of water. Cross-swell and
   // finer capillaries run in different directions and at different speeds.
   vec2 swell=sin(vec2(dot(p,vec2(.65,.32))-t*.76,dot(p,vec2(-.34,.74))-t*.95));
-  vec2 flow=p+vec2(.47*swell.y+.16*waveHeight,.39*swell.x);
+  float gust=.5+.5*sin(dot(p,vec2(.29,-.15))+.94*swell.y-t*.31);
+  vec2 flow=p+vec2(.93*swell.y+.24*waveHeight,.79*swell.x)+.22*sin(p.yx*1.26+.41*t);
   const mat2 wind=mat2(.72,-.694,.694,.72),crosswind=mat2(.85,.527,-.527,.85);
-  vec3 longWave=texture2D(windRipples,(wind*flow)*vec2(.265,.116)+vec2(.031,-.065)*t).rgb;
-  vec3 shortWave=texture2D(windRipples,(crosswind*flow)*vec2(.47,.29)+vec2(-.057,-.086)*t+.37).rgb;
+  vec3 longWave=texture2D(crossSea,(wind*flow)*vec2(.107,.091)+vec2(.018,-.044)*t).rgb;
+  vec3 shortWave=texture2D(crossSea,(crosswind*flow)*vec2(.215,.187)+vec2(-.034,-.057)*t+.37).rgb;
   float fine=1.-smoothstep(13.,53.,range);
-  vec2 primary=(longWave.rg*2.-1.)*vec2(1.45,.83);
-  vec2 slope=transpose(wind)*primary*.43/(.52+length(primary))
-      +.22*fine*(transpose(crosswind)*(shortWave.rg*2.-1.));
+  vec2 slope=transpose(wind)*(longWave.rg*2.-1.)*(.19+.16*gust)
+      +(.085+.074*(1.-gust))*fine*(transpose(crosswind)*(shortWave.rg*2.-1.));
   vec2 packet=sin(vec2(dot(p,vec2(.86,-1.23))-.62*t,dot(p,vec2(1.49,.82))-.95*t));
   vec2 phase=vec2(dot(p,vec2(1.97,1.65))-2.04*t+1.3*packet.x+.83*swell.x,
                   dot(p,vec2(-2.66,3.36))-2.87*t+1.6*packet.y+.74*swell.y);
   // Integrate unresolved crests over the pixel footprint at grazing angles.
   vec2 footprint=fwidth(phase);
   vec2 chop=cos(phase)*exp(-.16*footprint*footprint);
-  slope+=vec2(.091,.076)*chop.x+vec2(-.078,.099)*chop.y;
+  slope+=(vec2(.115,.095)*chop.x+vec2(-.091,.111)*chop.y)*(.52+.63*gust);
   return vec3(slope,longWave.b);
 }
 
@@ -71,7 +71,9 @@ vec3 waterRadiance(vec3 position,vec2 p,vec2 gradient,float energy,float range,f
   float crest=smoothstep(.24,2.74,height)*energy;
   float facing=dot(n,waterLight);
   float through=.5+.5*dot(-view,waterLight);
-  float pigment=clamp(.25+.21*facing+.25*wind.b+crest*(.35+.35*through),.06,.99);
+  vec2 lensUV=p*vec2(.059,.083)+vec2(-.011,.026)*t+.094*sin(.31*p.yx-t*.22);
+  vec3 veins=texture2D(waveGlass,lensUV).rgb;
+  float pigment=clamp(.08+.21*facing+.16*wind.b+.32*veins.g+crest*(.42+.31*through),.04,.99);
   vec3 body=mix(deepColor,glassColor,pigment);
   // The reef stays fixed beneath the run. Snell refraction through the
   // sloping surface shifts the bottom and lengthens its optical path.
@@ -81,13 +83,17 @@ vec3 waterRadiance(vec3 position,vec2 p,vec2 gradient,float energy,float range,f
   vec2 bottom=p+underwater.xz*path;
   vec3 bed=texture2D(reefBed,bottom*.064).rgb;
   float visibility=exp(-path*.115)*(1.-fresnel);
-  vec3 bottomLight=(.32+1.65*bed)*glassColor;
+  vec3 bottomLight=(.32+1.60*bed)*glassColor;
   vec3 sunRay=refract(-waterLight,vec3(0.,1.,0.),1./1.333);
   vec2 entry=bottom-sunRay.xz*(depth/-sunRay.y);
   float focus=texture2D(windRipples,entry*vec2(.25,.13)+vec2(.028,-.068)*t+.14*bed.rg).b;
   bottomLight+=vec3(.43,.34,.14)*smoothstep(.29,.70,focus)*smoothstep(.34,.74,glassColor.g)*sunlit;
-  body=mix(body,bottomLight,visibility*.76);
-  body+=glassColor*(.18*through*crest);
+  body=mix(body,bottomLight,visibility*.54);
+  // Refracted sunlight concentrates into moving bands in the backlit face.
+  // The deeper troughs absorb red first and retain their cooler reef colour.
+  float scatter=(.45+.55*through)*smoothstep(.08,.76,glassColor.g);
+  body+=glassColor*(.10*through*crest+.24*scatter*veins.g*veins.g);
+  body+=glintColor/(vec3(1.)+glintColor)*(.20*veins.r*veins.r*scatter*sunlit);
   vec3 skyLight=reflectSky(reflected);
   vec3 environment=localReflection(mix(skyLight,glassColor,.44*unresolved),position,board,wind.xy);
   // A ray below the local swell horizon sees another green face. The

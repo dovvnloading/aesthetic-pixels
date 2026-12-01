@@ -10,26 +10,24 @@ export function createWhitewater(art:Paintings,{frame,shoreline}:Pick<ReturnType
   const sheets=[-1,0,1].map(()=>{
     const material=new THREE.ShaderMaterial({
       transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
-      uniforms:{time:{value:0},direction:{value:1},index:{value:0},endless:{value:0},originZ:{value:0},courseOffset:{value:0},lace:{value:art.seaLace},foam:{value:art.foamBreakup},frame,shoreline,
+      uniforms:{time:{value:0},direction:{value:1},index:{value:0},endless:{value:0},lace:{value:art.seaLace},foam:{value:art.foamBreakup},frame,shoreline,
         color:{value:new THREE.Vector3(.94,.96,.89)}},
       vertexShader:`
         ${WAVE_GLSL}
         ${seaDistanceGLSL}
-        uniform float time,direction,index,originZ,courseOffset;
+        uniform float time,direction,index;
         varying vec2 brushUV;varying vec3 baseProjection;varying float amount,edge,crestU;
         void main(){
           float x=mix(-42.,${REEF.shoulderEnd}.,uv.x)*direction;
-          float u=endless>.5?originZ+mix(-110.,22.,uv.x):x*direction;
+          float u=x*direction;
           float crest=reefCrest(u,time,index);
-          vec2 peak=endless>.5?vec2(endlessCrest(-u,time,direction)+(index*28.+laneOffset(-u*coastK,time,index))*direction,u):vec2(x,crest);
-          vec4 w=waveInfo(peak,time,direction);
+          vec4 w=waveInfo(vec2(x,crest),time,direction);
           float swell=w.w,br=w.z;
-          float brushAlong=u+courseOffset;
+          float brushAlong=u;
           float chop=.30*sin(brushAlong*.65+time*.7)+.19*sin(brushAlong*1.32-time*.35)+.07*sin(brushAlong*2.32);
           float reach=(.58+br*2.75)*(.79+.21*sin(brushAlong*.7+time*.56));
           float q=uv.y, arc=q*3.14159;
           float z=crest+chop+q*reach-.45;
-          if(endless>.5){z=u;x=peak.x+direction*(chop+q*reach-.45);}
           float lift=(.022+.065*br)*(sin(arc)+.22*sin(arc*2.))*swell;
           float range=length(vec2(x,z)-cameraPosition.xz),fade=swellAtRange(range);
           float y=(waveHeight(vec2(x,z),time,direction)+.012+lift)*fade;
@@ -65,10 +63,10 @@ export function createWhitewater(art:Paintings,{frame,shoreline}:Pick<ReturnType
   function update(s:SurfState,color:THREE.Vector3) {
     const index=Math.round((s.z-WAVE.origin-s.time*WAVE.speed)/WAVE.spacing);
     sheets.forEach((m,i)=>{
+      m.visible=!s.endless;
+      if(!m.visible)return;
       const u=m.material.uniforms;
-      u.time.value=s.time;u.direction.value=s.breakDirection;u.index.value=(s.endless?0:index)+i-1;
-      u.endless.value=Number(!!s.endless);u.originZ.value=Math.floor(s.z/2)*2;
-      u.courseOffset.value=s.endless?-s.rideDistance-s.z:0;
+      u.time.value=s.time;u.direction.value=s.breakDirection;u.index.value=index+i-1;
       u.color.value.copy(color);
     });
   }
