@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readPreferences, type Preferences } from '../src/preferences.ts';
 
 const defaults: Preferences = {
-  version: 1, sound: false, volume: 0.55, assist: true,
+  version: 1, sound: false, volume: 0.55, music: 1, coast: 1, board: 1, assist: true,
   reducedMotion: false, hints: true, light: 'day', direction: 1,
 };
 
@@ -23,7 +23,7 @@ test('unknown, missing, and incorrectly typed versions cannot partially apply an
 
 test('a complete valid save round-trips every preference', () => {
   const saved: Preferences = {
-    version: 1, sound: true, volume: 0.37, assist: false,
+    version: 1, sound: true, volume: 0.37, music: 0, coast: .75, board: .2, assist: false,
     reducedMotion: true, hints: false, light: 'dusk', direction: -1,
   };
   assert.deepEqual(readPreferences(JSON.stringify(saved)), saved);
@@ -32,6 +32,13 @@ test('a complete valid save round-trips every preference', () => {
 test('explicit false and zero preferences are preserved instead of replaced by defaults', () => {
   const saved: Preferences = { ...defaults, sound: false, volume: 0, assist: false, reducedMotion: false, hints: false };
   assert.deepEqual(readPreferences(JSON.stringify(saved), true), saved);
+});
+
+test('older saves retain their master level and malformed channel levels recover independently', () => {
+  const legacy = readPreferences('{"version":1,"volume":0.23}');
+  assert.deepEqual([legacy.volume, legacy.music, legacy.coast, legacy.board], [.23, 1, 1, 1]);
+  const mixed = readPreferences('{"version":1,"music":-0.5,"coast":"quiet","board":0.37}');
+  assert.deepEqual([mixed.music, mixed.coast, mixed.board], [0, 1, .37]);
 });
 
 test('volume is clamped at both boundaries while valid levels remain unchanged', () => {

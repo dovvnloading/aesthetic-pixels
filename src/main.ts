@@ -65,14 +65,27 @@ async function boot(){
   for(const b of document.querySelectorAll('.is-held'))b.classList.remove('is-held');
  }
  function isPaused(){return photo||!!activeDialog||document.hidden||captureFrozen}
+ const channels = ['volume','music','coast','board'] as const;
+ function syncMixer(){
+  for(const key of channels){
+   const percent = Math.round(preferences[key]*100);
+   const slider = el<HTMLInputElement>(key);
+   slider.value=String(percent);
+   slider.style.setProperty('--level',percent+'%');
+   slider.setAttribute('aria-valuetext',percent+'%');
+   el(key+'-value').textContent=percent+'%';
+  }
+  audio.setVolume(preferences.volume);
+  audio.setMix(preferences.music,preferences.coast,preferences.board);
+ }
+ function pauseSound(){return document.hidden||photo||captureFrozen||Boolean(activeDialog && activeDialog.id!=='settings-dialog')}
  function applyComfort(){
   document.body.classList.toggle('reduced-motion',preferences.reducedMotion);
-  el<HTMLInputElement>('volume').value=String(Math.round(preferences.volume*100));
+  syncMixer();
   el<HTMLInputElement>('assist').checked=preferences.assist;
   el<HTMLInputElement>('reduced-motion').checked=preferences.reducedMotion;
   el<HTMLInputElement>('show-hints').checked=preferences.hints;
   document.querySelectorAll<HTMLButtonElement>('[data-direction]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.direction)===preferences.direction)));
-  audio.setVolume(preferences.volume);
  }
  function changeLight(light:Light,remember=true){
   preferences.light=light;renderer.setLight(light);document.body.dataset.light=light;
@@ -83,13 +96,15 @@ async function boot(){
  }
  async function changeSound(enabled:boolean){
   soundEnabled=await audio.setEnabled(enabled);preferences.sound=soundEnabled;
+  el('mixer-enable').setAttribute('aria-pressed',String(soundEnabled));
+  el('mixer-enable').querySelector('span')!.textContent=soundEnabled?'Mute sound':'Enable sound';
   el('sound').setAttribute('aria-pressed',String(soundEnabled));
   el('sound').setAttribute('aria-label',soundEnabled?'Turn sound off':'Turn sound on');
-  icon('sound-icon',soundEnabled?'sound':'muted');audio.pause(isPaused());savePreferences();
+  icon('sound-icon',soundEnabled?'sound':'muted');audio.pause(pauseSound());savePreferences();
   if(enabled&&!soundEnabled)toast('Tap the sound button to enable audio.');
  }
  function closeDialog(){
-  activeDialog?.close();activeDialog=null;clearInput();audio.pause(isPaused());last=performance.now();
+  activeDialog?.close();activeDialog=null;clearInput();audio.pause(pauseSound());last=performance.now();
   if(started&&!photo)canvas.focus({preventScroll:true});
  }
  function openDialog(id:string){
@@ -103,7 +118,7 @@ async function boot(){
    el('session-distance').textContent=distanceText(run.state.rideDistance);
    el('session-best').textContent=String(bestStreak);
   }
-  activeDialog.showModal();clearInput();audio.pause(true);
+  activeDialog.showModal();clearInput();audio.pause(pauseSound());
  }
  function setDrifting(value:boolean,announce=true){
   if(value!==drifting){
@@ -132,12 +147,12 @@ async function boot(){
  function takeHelm(){if(started&&drifting)setDrifting(false)}
  function enterPhoto(){
   closeDialog();clearInput();photo=true;document.body.classList.add('is-photo');
-  el('photo-panel').hidden=false;el<HTMLInputElement>('photo-zoom').value='1';
+  el('photo-panel').hidden=false;el<HTMLInputElement>('photo-zoom').value='1';el('photo-zoom').style.setProperty('--level','37.5%');
   el('save-photo').focus();audio.pause(true);
  }
  function leavePhoto(){
   photo=false;document.body.classList.remove('is-photo');el('photo-panel').hidden=true;
-  renderer.setZoom(1);audio.pause(isPaused());last=performance.now();if(started)canvas.focus({preventScroll:true});else el('photo').focus();
+  renderer.setZoom(1);audio.pause(pauseSound());last=performance.now();if(started)canvas.focus({preventScroll:true});else el('photo').focus();
  }
  function savePhoto(){
   try{
@@ -160,7 +175,10 @@ async function boot(){
  el('photo').onclick=enterPhoto;el('close-photo').onclick=leavePhoto;el('save-photo').onclick=savePhoto;
  el('resume').onclick=()=>{if(!started)enterWater();closeDialog()};el('new-run').onclick=()=>{closeDialog();enterWater()};
  el('return-shore').onclick=returnToShore;
- el<HTMLInputElement>('photo-zoom').oninput=e=>renderer.setZoom(Number((e.target as HTMLInputElement).value));
+ el<HTMLInputElement>('photo-zoom').oninput=e=>{
+  const value=Number((e.target as HTMLInputElement).value);
+  renderer.setZoom(value);el('photo-zoom').style.setProperty('--level',((value-.7)/.8*100)+'%');
+ };
  document.querySelectorAll<HTMLDialogElement>('dialog').forEach(dialog=>{
   dialog.querySelectorAll<HTMLElement>('[data-close]').forEach(b=>b.onclick=closeDialog);
   dialog.addEventListener('cancel',e=>{e.preventDefault();closeDialog()});
@@ -174,9 +192,21 @@ async function boot(){
   preferences.direction=Number(b.dataset.direction) as 1|-1;applyComfort();savePreferences();run.setDirection(preferences.direction);closeDialog();
   toast(preferences.direction===1?'Right-hand break selected.':'Left-hand break selected.');
  });
- el<HTMLInputElement>('volume').oninput=e=>{
-  preferences.volume=Number((e.target as HTMLInputElement).value)/100;audio.setVolume(preferences.volume);savePreferences();
- };
+ el('mixer-enable').onclick=()=>void changeSound(!soundEnabled);
+ for(const key of channels){
+  el<HTMLInputElement>(key).oninput=e=>{
+   preferences[key]=Number((e.target as HTMLInputElement).value)/100;
+   syncMixer();savePreferences();
+  };
+ }
+ const sectionButtons=document.querySelectorAll<HTMLButtonElement>('[data-section]');
+ for(const button of sectionButtons){
+  button.onclick=()=>{
+   for(const other of sectionButtons)other.setAttribute('aria-pressed',String(other===button));
+   el('mix-section').hidden=button.dataset.section!=='mix';
+   el('surf-section').hidden=button.dataset.section!=='surf';
+  };
+ }
  el<HTMLInputElement>('assist').onchange=e=>{preferences.assist=(e.target as HTMLInputElement).checked;savePreferences()};
  el<HTMLInputElement>('reduced-motion').onchange=e=>{preferences.reducedMotion=(e.target as HTMLInputElement).checked;applyComfort();savePreferences()};
  el<HTMLInputElement>('show-hints').onchange=e=>{preferences.hints=(e.target as HTMLInputElement).checked;savePreferences();updateUi()};
@@ -197,7 +227,7 @@ async function boot(){
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
  function loseFocus(){clearInput();if(started&&!drifting&&!photo&&!activeDialog&&!captureFrozen&&!surfLab?.active)openDialog('pause-dialog')}
  window.addEventListener('blur',loseFocus);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus();audio.pause(isPaused());last=performance.now()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus();audio.pause(pauseSound());last=performance.now()});
  const pointerAxis=(x:number)=>clamp((x/Math.max(1,canvas.clientWidth)-.5)*3,-1,1);
  canvas.addEventListener('pointerdown',e=>{
   if(!started||isPaused()||pointerId!==null||(e.pointerType==='mouse'&&e.button!==0))return;
@@ -294,7 +324,7 @@ async function boot(){
    }
   }
   renderer.render(interpolate(),dt,{intro:!started,reducedMotion:preferences.reducedMotion,gateIndex:run.gateIndex,roomy:preferences.assist});
-  audio.update(state());audio.pause(isPaused());
+  audio.update(state());audio.pause(pauseSound());
   uiTimer+=dt;if(uiTimer>=.10){uiTimer=0;updateUi()}
  }
  applyComfort();changeLight(preferences.light,false);

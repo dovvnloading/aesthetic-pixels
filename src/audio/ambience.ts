@@ -27,6 +27,9 @@ export class OceanAudio {
   private context?: AudioContext;
   private master?: GainNode;
   private sum?: GainNode;
+  private levels = {music: 1, coast: 1, board: 1};
+  private coastBus?: GainNode;
+  private boardBus?: GainNode;
   private sea?: BiquadFilterNode;
   private recordingBus?: MediaStreamAudioDestinationNode;
   private cove?: Layer;
@@ -115,7 +118,13 @@ export class OceanAudio {
     this.sea.connect(rumble).connect(this.sum);
     const [surf, rail, paddle, reef, headland] = await Promise.all([coveUrl, railUrl, paddleUrl, reefUrl, headlandUrl].map(url => decode(context, url)));
     if (this.disposed) return;
-    const layer = (buffer: AudioBuffer, level: number, destination: AudioNode = this.sea!): Layer => {
+    this.coastBus = context.createGain();
+    this.coastBus.gain.value = this.levels.coast;
+    this.coastBus.connect(this.sea);
+    this.boardBus = context.createGain();
+    this.boardBus.gain.value = this.levels.board;
+    this.boardBus.connect(this.sea);
+    const layer = (buffer: AudioBuffer, level: number, destination: AudioNode = this.coastBus!): Layer => {
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.loop = true;
@@ -129,10 +138,10 @@ export class OceanAudio {
     this.reef = layer(reef, .32);
     this.headland = headland;
     this.musicGain = context.createGain();
-    this.musicGain.gain.value = .62;
+    this.musicGain.gain.value = .62 * this.levels.music;
     this.musicGain.connect(this.sum);
     this.railPan = context.createStereoPanner();
-    this.railPan.connect(this.sea);
+    this.railPan.connect(this.boardBus);
     this.rail = layer(rail, 0, this.railPan);
     this.stroke = paddle;
     await this.playNextSong(context);
@@ -163,9 +172,20 @@ export class OceanAudio {
     }
   }
 
+  setMix(music: number, coast: number, board: number) {
+    this.levels = {music, coast, board};
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    this.musicGain?.gain.setTargetAtTime(.62 * music, now, .025);
+    this.coastBus?.gain.setTargetAtTime(coast, now, .025);
+    this.boardBus?.gain.setTargetAtTime(board, now, .025);
+  }
+
   setVolume(value: number) {
     if (!Number.isFinite(value)) return;
-    this.volume = Math.max(0, Math.min(1, value));
+    const next = Math.max(0, Math.min(1, value));
+    if (this.volume === next) return;
+    this.volume = next;
     this.applyVolume();
   }
 
@@ -181,7 +201,7 @@ export class OceanAudio {
       breeze.buffer = this.headland;
       pan.pan.value = .35;
       level.gain.value = .32;
-      breeze.connect(pan).connect(level).connect(this.sea!);
+      breeze.connect(pan).connect(level).connect(this.coastBus!);
       breeze.onended = () => { breeze.disconnect(); pan.disconnect(); level.disconnect(); };
       breeze.start();
       this.nextHeadland = ctx.currentTime + this.headland.duration + 19 + Math.random() * 33;
@@ -196,7 +216,7 @@ export class OceanAudio {
       const pan = ctx.createStereoPanner(), level = ctx.createGain();
       pan.pan.value = stroke % 2 ? .29 : -.29;
       level.gain.value = .22;
-      source.connect(pan).connect(level).connect(this.sum!);
+      source.connect(pan).connect(level).connect(this.boardBus!);
       source.onended = () => { source.disconnect(); pan.disconnect(); level.disconnect(); };
       source.start();
     }
@@ -245,6 +265,8 @@ export class OceanAudio {
       this.song.disconnect();
     }
     this.musicGain?.disconnect();
+    this.coastBus?.disconnect();
+    this.boardBus?.disconnect();
     for (const layer of [this.cove, this.rail, this.reef]) {
       layer?.source.stop();
       layer?.source.disconnect();

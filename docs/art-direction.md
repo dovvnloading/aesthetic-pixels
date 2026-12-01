@@ -18,6 +18,12 @@ The coastal paintings, foam and surfer artwork were generated with the built-in 
 
 The built-in GPT Image tool supplied both material plates. The [wind ripple map](../src/art/wind-ripples.webp) packs the two signed slopes of a periodic 768 px height field into red and green. Blue carries the original elevation. The [submerged reef](../src/art/reef-bed.webp) supplies diffuse colour along the refracted view ray. Sky and headland radiance come from the active coastal painting.
 
+**Plover Point interface print**
+
+The shore pass and menu plates use the [Plover Point relief print](../src/art/point-print.webp), generated with the built-in GPT Image tool. The mixer faders and channel symbols are hand-drawn interface elements.
+
+> Landscape 3:2 collectible Pacific surf club relief-print illustration on warm uncoated ivory paper. Borderless vintage Japanese woodblock meets 1960s California surf poster, exquisitely carved irregular fine wave hatching, bold blue-black ink, seafoam and jade water, vermilion sun low over a small distant headland lighthouse on the upper right. A single long curling wave sweeps diagonally across the lower left, cream foam like carved feathers. Limited four spot colors, visible subtle paper grain, graphic negative space and a calm horizon. Full-bleed physical print flat scan. Absolutely no lettering, no numbers, no seals, no typography, no border, no interface.
+
 **Bioluminescent plankton**
 
 The built-in GPT Image tool produced the [plankton emission texture](../src/art/plankton.webp). Moonlit crests and the board wake excite it as they pass through drifting patches. The broad blue component supplies subsurface light and the cyan grains brighten in freshly disturbed water. A short-range light at the wetted rail carries the glow onto the underside of the board and rider. [Gameplay at normal speed](qa/plover-point/bioluminescent-surf.mp4)
