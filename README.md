@@ -48,6 +48,6 @@ The chase camera looks along the course. The longboard samples the changing wate
 
 In Moonlight, breaking crests and the longboard wake glow blue-green as they pass through patches of plankton. [Watch a night carve at normal speed](docs/qa/plover-point/bioluminescent-surf.mp4)
 
-The coastal paintings, buoy and water textures were made with GPT Image. The surfer uses a GPT Image reference, a Meshy rig and thirteen editable animation clips. The soundtrack rotates through five full-length Suno Studio originals, from surf garage and coastal soul to two-step, electric cumbia and power pop. The water effects were made with ElevenLabs. [Art sources](docs/art-direction.md) · [Animated character GLB](src/art/plover-surfer.glb) · [Gameplay verification](docs/qa/visual-register.md)
+The coastal paintings, buoy and water textures were made with GPT Image. The surfer uses a GPT Image reference, a Meshy rig and thirteen editable animation clips. The soundtrack rotates through four Suno Studio instrumentals spanning surf garage, drum-and-bass ska-punk, two-step and electric cumbia. ElevenLabs recordings layer reef breaks, intermittent headland wind and distant gull calls with the close board sounds. [Art sources](docs/art-direction.md) · [Animated character GLB](src/art/plover-surfer.glb) · [Gameplay verification](docs/qa/visual-register.md)
 
 The game is distributed under the AGPL-3.0 license. Three.js is MIT licensed. DM Sans and Instrument Serif use the SIL Open Font License. [License](LICENSE)

@@ -114,15 +114,14 @@ GPT Image foam mask prompt
 
 ### Sound and music
 
-Five original Suno Studio recordings play in rotation. Each Studio project is named **Aftertide —** followed by the in-game title. The stereo 48 kHz masters below preserve the downloaded WAV audio losslessly. The game uses level-matched MP3s at approximately −15 LUFS.
+Four original Suno Studio instrumentals play in rotation. The original Studio projects were named **Aftertide —** followed by the in-game title. The stereo 48 kHz masters below preserve the downloaded WAV audio losslessly. The game uses level-matched MP3s at approximately −15 LUFS.
 
 | Song and master | Studio take | Arrangement | Duration |
 | --- | --- | --- | --- |
 | [Outside Line](../art-source/audio/outside-line.flac) | Crooked Three-Note Riff | Instrumental surf garage, 134 BPM | 2:20 |
-| [Last Ferry Out](../art-source/audio/last-ferry-out.flac) | Let the Last Ferry Go, take 2 | Coastal soul vocal, 103 BPM | 2:50 |
+| [Rip Current Relay](../art-source/audio/rip-current-relay.flac) | Jagged Brass Hook, take 1 | Instrumental drum-and-bass and ska-punk, 174 BPM | 2:29 |
 | [Cut the Engine](../art-source/audio/cut-the-engine.flac) | F Minor Shuffle | Two-step instrumental, 137 BPM | 2:30 |
 | [Cambio de Mano](../art-source/audio/cambio-de-mano.flac) | Guiró y Congas | Electric cumbia instrumental, 98 BPM | 2:25 |
-| [Spare Key](../art-source/audio/spare-key.flac) | Keep the Spare Key, take 1 | Guitar power-pop vocal, 148 BPM | 2:29 |
 
 The original [Plover Point master](../art-source/audio/plover-point.wav) is archived with its [Studio export](https://suno.com/song/8548501d-602a-4663-a8fc-b67a341479ad).
 
@@ -133,3 +132,5 @@ ElevenLabs Sound Effects v3 produced the three water recordings in Chrome. Each 
 | [Cove surf](../art-source/audio/cove-surf.wav) | Seamless field recording at water level beside a longboard in a sheltered Pacific cove. Soft, spacious ocean wash, gentle irregular swells lifting and receding, fine bubbles and tiny ripples close to shore. Calm natural stereo ambience throughout. No music, voices, birds, or sudden loud breakers. |
 | [Paddle stroke](../art-source/audio/paddle.wav) | One relaxed surfer paddle stroke recorded at water level, a bare hand dipping into the sea and pulling a small curl of water alongside a longboard, followed by light droplets. Intimate and soft. Isolated single stroke with a short natural tail, no other waves, speech or music. |
 | [Rail wash](../art-source/audio/rail.wav) | An intimate continuous soft shhh of a surfboard rail slicing through clean green seawater and trailing fine fizzing white bubbles during a gentle carving turn. Steady natural texture, smooth loop, no crashes, no music, no wind and no voice. |
+
+The [reef shorebreak](../art-source/audio/reef-break.flac) and [headland wind and gulls](../art-source/audio/headland.flac) are first-variation ElevenLabs v3 recordings generated in Chrome. The reef loops through a two-second overlap. The 30-second headland recording plays with irregular quiet intervals.

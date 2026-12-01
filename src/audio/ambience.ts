@@ -2,13 +2,14 @@ import paddleUrl from './assets/paddle.mp3';
 import railUrl from './assets/rail.mp3';
 import coveUrl from './assets/cove-surf.mp3';
 import outsideLine from './assets/outside-line.mp3';
-import lastFerryOut from './assets/last-ferry-out.mp3';
+import ripCurrentRelay from './assets/rip-current-relay.mp3';
+import reefUrl from './assets/reef-break.mp3';
+import headlandUrl from './assets/headland.mp3';
 import cutTheEngine from './assets/cut-the-engine.mp3';
 import cambioDeMano from './assets/cambio-de-mano.mp3';
-import spareKey from './assets/spare-key.mp3';
 import { PADDLE_CYCLE_SECONDS, type SurfState } from '../sim/surf.ts';
 
-const soundtrack = [outsideLine, lastFerryOut, cutTheEngine, cambioDeMano, spareKey];
+const soundtrack = [outsideLine, ripCurrentRelay, cutTheEngine, cambioDeMano];
 
 async function decode(context: AudioContext, url: string): Promise<AudioBuffer> {
   const response = await fetch(url);
@@ -26,6 +27,9 @@ export class OceanAudio {
   private master?: GainNode;
   private recordingBus?: MediaStreamAudioDestinationNode;
   private cove?: Layer;
+  private reef?: Layer;
+  private headland?: AudioBuffer;
+  private nextHeadland = 4;
   private song?: AudioBufferSourceNode;
   private musicGain?: GainNode;
   private nextSong = Math.floor(Math.random() * soundtrack.length);
@@ -75,7 +79,7 @@ export class OceanAudio {
   }
 
   private async loadLayers(context: AudioContext) {
-    const [surf, rail, paddle] = await Promise.all([coveUrl, railUrl, paddleUrl].map(url => decode(context, url)));
+    const [surf, rail, paddle, reef, headland] = await Promise.all([coveUrl, railUrl, paddleUrl, reefUrl, headlandUrl].map(url => decode(context, url)));
     if (this.disposed) return;
     const layer = (buffer: AudioBuffer, level: number, destination: AudioNode = this.master!): Layer => {
       const source = context.createBufferSource();
@@ -88,8 +92,10 @@ export class OceanAudio {
       return { source, gain };
     };
     this.cove = layer(surf, 0.38);
+    this.reef = layer(reef, 0.42);
+    this.headland = headland;
     this.musicGain = context.createGain();
-    this.musicGain.gain.value = 0.88;
+    this.musicGain.gain.value = 0.68;
     this.musicGain.connect(this.master!);
     this.railPan = context.createStereoPanner();
     this.railPan.connect(this.master!);
@@ -135,6 +141,17 @@ export class OceanAudio {
     this.nextMix = ctx.currentTime + 0.12;
     const motion = Math.min(1, Math.hypot(state.vx, state.vz) / 8);
     const isRiding = state.mode === 'ride' || state.mode === 'kickout';
+    this.reef?.gain.gain.setTargetAtTime(.38 + .18 * motion, ctx.currentTime, 1.2);
+    if (this.headland && ctx.currentTime >= this.nextHeadland) {
+      const breeze = ctx.createBufferSource(), pan = ctx.createStereoPanner(), level = ctx.createGain();
+      breeze.buffer = this.headland;
+      pan.pan.value = .35;
+      level.gain.value = .42;
+      breeze.connect(pan).connect(level).connect(this.master!);
+      breeze.onended = () => { breeze.disconnect(); pan.disconnect(); level.disconnect(); };
+      breeze.start();
+      this.nextHeadland = ctx.currentTime + this.headland.duration + 19 + Math.random() * 33;
+    }
     this.rail?.gain.gain.setTargetAtTime(isRiding ? motion * (.18 + Math.abs(state.bank) * .38) : 0,ctx.currentTime,.22);
     this.railPan?.pan.setTargetAtTime(state.bank * .6,ctx.currentTime,.24);
     const stroke = Math.floor(state.time * 2 / PADDLE_CYCLE_SECONDS);
@@ -194,7 +211,7 @@ export class OceanAudio {
       this.song.disconnect();
     }
     this.musicGain?.disconnect();
-    for (const layer of [this.cove, this.rail]) {
+    for (const layer of [this.cove, this.rail, this.reef]) {
       layer?.source.stop();
       layer?.source.disconnect();
       layer?.gain.disconnect();
