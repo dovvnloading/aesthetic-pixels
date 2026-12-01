@@ -1,8 +1,20 @@
 import paddleUrl from './assets/paddle.mp3';
 import railUrl from './assets/rail.mp3';
 import coveUrl from './assets/cove-surf.mp3';
-import scoreUrl from './assets/plover-point.mp3';
+import outsideLine from './assets/outside-line.mp3';
+import lastFerryOut from './assets/last-ferry-out.mp3';
+import cutTheEngine from './assets/cut-the-engine.mp3';
+import cambioDeMano from './assets/cambio-de-mano.mp3';
+import spareKey from './assets/spare-key.mp3';
 import { PADDLE_CYCLE_SECONDS, type SurfState } from '../sim/surf.ts';
+
+const soundtrack = [outsideLine, lastFerryOut, cutTheEngine, cambioDeMano, spareKey];
+
+async function decode(context: AudioContext, url: string): Promise<AudioBuffer> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Could not load the recording.');
+  return context.decodeAudioData(await response.arrayBuffer());
+}
 
 interface Layer {
   source: AudioBufferSourceNode;
@@ -14,7 +26,9 @@ export class OceanAudio {
   private master?: GainNode;
   private recordingBus?: MediaStreamAudioDestinationNode;
   private cove?: Layer;
-  private score?: Layer;
+  private song?: AudioBufferSourceNode;
+  private musicGain?: GainNode;
+  private nextSong = Math.floor(Math.random() * soundtrack.length);
   private rail?: Layer;
   private stroke?: AudioBuffer;
   private lastStroke = -1;
@@ -41,7 +55,7 @@ export class OceanAudio {
         this.master.gain.value = 0;
         this.master.connect(this.context.destination);
       }
-      // Resume during the button gesture, before decoding either recording.
+      // Resume during the button gesture, before decoding the recordings.
       const resume = this.context.resume();
       this.loading ??= this.loadLayers(this.context).catch(error => {
         this.loading = undefined;
@@ -61,12 +75,7 @@ export class OceanAudio {
   }
 
   private async loadLayers(context: AudioContext) {
-    const decode = async (url: string) => {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error('Could not load the recording.');
-      return context.decodeAudioData(await response.arrayBuffer());
-    };
-    const [surf, music, rail, paddle] = await Promise.all([coveUrl, scoreUrl, railUrl, paddleUrl].map(decode));
+    const [surf, rail, paddle] = await Promise.all([coveUrl, railUrl, paddleUrl].map(url => decode(context, url)));
     if (this.disposed) return;
     const layer = (buffer: AudioBuffer, level: number, destination: AudioNode = this.master!): Layer => {
       const source = context.createBufferSource();
@@ -78,12 +87,40 @@ export class OceanAudio {
       source.start();
       return { source, gain };
     };
-    this.cove = layer(surf, 0.68);
-    this.score = layer(music, 0.31);
+    this.cove = layer(surf, 0.38);
+    this.musicGain = context.createGain();
+    this.musicGain.gain.value = 0.88;
+    this.musicGain.connect(this.master!);
     this.railPan = context.createStereoPanner();
     this.railPan.connect(this.master!);
     this.rail = layer(rail, 0, this.railPan);
     this.stroke = paddle;
+    await this.playNextSong(context);
+  }
+
+  private async playNextSong(context: AudioContext) {
+    for (let attempt = 0; attempt < soundtrack.length && !this.disposed; attempt++) {
+      const url = soundtrack[this.nextSong];
+      this.nextSong = (this.nextSong + 1) % soundtrack.length;
+      let buffer: AudioBuffer;
+      try {
+        buffer = await decode(context, url);
+      } catch {
+        continue;
+      }
+      if (this.disposed) return;
+      const song = context.createBufferSource();
+      song.buffer = buffer;
+      song.connect(this.musicGain!);
+      song.onended = () => {
+        song.disconnect();
+        this.song = undefined;
+        void this.playNextSong(context);
+      };
+      this.song = song;
+      song.start();
+      return;
+    }
   }
 
   setVolume(value: number) {
@@ -113,8 +150,7 @@ export class OceanAudio {
       source.start();
     }
     this.lastStroke = stroke;
-    this.cove?.gain.gain.setTargetAtTime(0.68 + motion * 0.22, ctx.currentTime, 0.65);
-    this.score?.gain.gain.setTargetAtTime(0.31 - motion * 0.075, ctx.currentTime, 1.4);
+    this.cove?.gain.gain.setTargetAtTime(0.38 + motion * 0.10, ctx.currentTime, 0.65);
   }
 
   pause(paused: boolean) {
@@ -152,7 +188,13 @@ export class OceanAudio {
     this.requested = false;
     ++this.version;
     clearTimeout(this.suspendTimer);
-    for (const layer of [this.score, this.cove, this.rail]) {
+    if (this.song) {
+      this.song.onended = null;
+      this.song.stop();
+      this.song.disconnect();
+    }
+    this.musicGain?.disconnect();
+    for (const layer of [this.cove, this.rail]) {
       layer?.source.stop();
       layer?.source.disconnect();
       layer?.gain.disconnect();

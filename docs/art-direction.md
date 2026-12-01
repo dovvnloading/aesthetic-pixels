@@ -108,9 +108,17 @@ GPT Image foam mask prompt
 
 ### Sound and music
 
-The Suno Studio project is **Aftertide — Plover Point**. Take 1 was committed to the timeline and exported using Full Song. The original stereo WAV is 48 kHz and runs 82.1 seconds. [Studio export](https://suno.com/song/8548501d-602a-4663-a8fc-b67a341479ad) · [WAV master](../art-source/audio/plover-point.wav)
+Five original Suno Studio recordings play in rotation. Each Studio project is named **Aftertide —** followed by the in-game title. The stereo 48 kHz masters below preserve the downloaded WAV audio losslessly. The game uses level-matched MP3s at approximately −15 LUFS.
 
-> Create an original instrumental soundtrack on the timeline for Plover Point, a cozy Pacific surfing game. About 80 seconds at 76 BPM, an understated repeating four-chord progression in D major with gentle nylon-string guitar, soft felt piano and an airy sustained pad. Small call-and-response figures, plenty of silence between notes. Even, relaxed dynamics and a natural looping turnaround. Instrumental only, no vocals, no ocean effects, no hard drums. Place the finished music on the timeline for export.
+| Song and master | Studio take | Arrangement | Duration |
+| --- | --- | --- | --- |
+| [Outside Line](../art-source/audio/outside-line.flac) | Crooked Three-Note Riff | Instrumental surf garage, 134 BPM | 2:20 |
+| [Last Ferry Out](../art-source/audio/last-ferry-out.flac) | Let the Last Ferry Go, take 2 | Coastal soul vocal, 103 BPM | 2:50 |
+| [Cut the Engine](../art-source/audio/cut-the-engine.flac) | F Minor Shuffle | Two-step instrumental, 137 BPM | 2:30 |
+| [Cambio de Mano](../art-source/audio/cambio-de-mano.flac) | Guiró y Congas | Electric cumbia instrumental, 98 BPM | 2:25 |
+| [Spare Key](../art-source/audio/spare-key.flac) | Keep the Spare Key, take 1 | Guitar power-pop vocal, 148 BPM | 2:29 |
+
+The original [Plover Point master](../art-source/audio/plover-point.wav) is archived with its [Studio export](https://suno.com/song/8548501d-602a-4663-a8fc-b67a341479ad).
 
 ElevenLabs Sound Effects v3 produced the three water recordings in Chrome. Each WAV master is the first variation from its generation. The game loops the cove, pans alternating paddle strokes and mixes the rail wash according to board speed and bank.
 
