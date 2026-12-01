@@ -5,6 +5,7 @@ import outsideLine from './assets/outside-line.mp3';
 import ripCurrentRelay from './assets/rip-current-relay.mp3';
 import reefUrl from './assets/reef-break.mp3';
 import headlandUrl from './assets/headland.mp3';
+import limiterSource from './peak-limiter.js?raw';
 import cutTheEngine from './assets/cut-the-engine.mp3';
 import cambioDeMano from './assets/cambio-de-mano.mp3';
 import { PADDLE_CYCLE_SECONDS, type SurfState } from '../sim/surf.ts';
@@ -25,6 +26,8 @@ interface Layer {
 export class OceanAudio {
   private context?: AudioContext;
   private master?: GainNode;
+  private sum?: GainNode;
+  private sea?: BiquadFilterNode;
   private recordingBus?: MediaStreamAudioDestinationNode;
   private cove?: Layer;
   private reef?: Layer;
@@ -79,9 +82,40 @@ export class OceanAudio {
   }
 
   private async loadLayers(context: AudioContext) {
+    this.sum = context.createGain();
+    let protection: AudioNode;
+    const url = URL.createObjectURL(new Blob([limiterSource], {type:'text/javascript'}));
+    try {
+      await context.audioWorklet.addModule(url);
+      protection = new AudioWorkletNode(context,'ocean-peak-limiter',{outputChannelCount:[2]});
+    } catch {
+      // Offline viewers without AudioWorklet use an oversampled soft ceiling.
+      const guard = context.createWaveShaper();
+      const curve = new Float32Array(8193);
+      for (let i=0;i<curve.length;i++) {
+        const x = 2*i/(curve.length-1)-1, a = Math.abs(x);
+        curve[i] = Math.sign(x)*(a<=.5 ? a : .5+.2*Math.tanh((a-.5)/.2));
+      }
+      guard.curve = curve;
+      guard.oversample = '4x';
+      protection = guard;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    if (this.disposed) return;
+    this.sum.connect(protection).connect(this.master!);
+    const rumble = context.createBiquadFilter();
+    rumble.type = 'highpass';
+    rumble.frequency.value = 43;
+    rumble.Q.value = .707;
+    this.sea = context.createBiquadFilter();
+    this.sea.type = 'highshelf';
+    this.sea.frequency.value = 4700;
+    this.sea.gain.value = -2.8;
+    this.sea.connect(rumble).connect(this.sum);
     const [surf, rail, paddle, reef, headland] = await Promise.all([coveUrl, railUrl, paddleUrl, reefUrl, headlandUrl].map(url => decode(context, url)));
     if (this.disposed) return;
-    const layer = (buffer: AudioBuffer, level: number, destination: AudioNode = this.master!): Layer => {
+    const layer = (buffer: AudioBuffer, level: number, destination: AudioNode = this.sea!): Layer => {
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.loop = true;
@@ -91,14 +125,14 @@ export class OceanAudio {
       source.start();
       return { source, gain };
     };
-    this.cove = layer(surf, 0.38);
-    this.reef = layer(reef, 0.42);
+    this.cove = layer(surf, .32);
+    this.reef = layer(reef, .32);
     this.headland = headland;
     this.musicGain = context.createGain();
-    this.musicGain.gain.value = 0.68;
-    this.musicGain.connect(this.master!);
+    this.musicGain.gain.value = .62;
+    this.musicGain.connect(this.sum);
     this.railPan = context.createStereoPanner();
-    this.railPan.connect(this.master!);
+    this.railPan.connect(this.sea);
     this.rail = layer(rail, 0, this.railPan);
     this.stroke = paddle;
     await this.playNextSong(context);
@@ -141,18 +175,18 @@ export class OceanAudio {
     this.nextMix = ctx.currentTime + 0.12;
     const motion = Math.min(1, Math.hypot(state.vx, state.vz) / 8);
     const isRiding = state.mode === 'ride' || state.mode === 'kickout';
-    this.reef?.gain.gain.setTargetAtTime(.38 + .18 * motion, ctx.currentTime, 1.2);
+    this.reef?.gain.gain.setTargetAtTime(.32 + .08 * motion, ctx.currentTime, 1.2);
     if (this.headland && ctx.currentTime >= this.nextHeadland) {
       const breeze = ctx.createBufferSource(), pan = ctx.createStereoPanner(), level = ctx.createGain();
       breeze.buffer = this.headland;
       pan.pan.value = .35;
-      level.gain.value = .42;
-      breeze.connect(pan).connect(level).connect(this.master!);
+      level.gain.value = .32;
+      breeze.connect(pan).connect(level).connect(this.sea!);
       breeze.onended = () => { breeze.disconnect(); pan.disconnect(); level.disconnect(); };
       breeze.start();
       this.nextHeadland = ctx.currentTime + this.headland.duration + 19 + Math.random() * 33;
     }
-    this.rail?.gain.gain.setTargetAtTime(isRiding ? motion * (.18 + Math.abs(state.bank) * .38) : 0,ctx.currentTime,.22);
+    this.rail?.gain.gain.setTargetAtTime(isRiding ? motion * (.14 + Math.min(1,Math.abs(state.bank)) * .24) : 0,ctx.currentTime,.22);
     this.railPan?.pan.setTargetAtTime(state.bank * .6,ctx.currentTime,.24);
     const stroke = Math.floor(state.time * 2 / PADDLE_CYCLE_SECONDS);
     if (this.stroke && state.paddlePosture > .9 && stroke !== this.lastStroke && (state.mode === 'paddle' || state.mode === 'approach')) {
@@ -162,12 +196,12 @@ export class OceanAudio {
       const pan = ctx.createStereoPanner(), level = ctx.createGain();
       pan.pan.value = stroke % 2 ? .29 : -.29;
       level.gain.value = .22;
-      source.connect(pan).connect(level).connect(this.master!);
+      source.connect(pan).connect(level).connect(this.sum!);
       source.onended = () => { source.disconnect(); pan.disconnect(); level.disconnect(); };
       source.start();
     }
     this.lastStroke = stroke;
-    this.cove?.gain.gain.setTargetAtTime(0.38 + motion * 0.10, ctx.currentTime, 0.65);
+    this.cove?.gain.gain.setTargetAtTime(.32 + motion * .05, ctx.currentTime, .65);
   }
 
   pause(paused: boolean) {
@@ -218,6 +252,8 @@ export class OceanAudio {
     }
     this.recordingBus?.stream.getTracks().forEach(track => track.stop());
     this.railPan?.disconnect();
+    this.sea?.disconnect();
+    this.sum?.disconnect();
     this.master?.disconnect();
     if (this.context && this.context.state !== 'closed') void this.context.close().catch(() => {});
   }
