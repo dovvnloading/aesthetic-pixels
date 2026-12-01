@@ -1,6 +1,6 @@
 # Plover Point art direction
 
-The camera looks across the moving face toward the headland. The stable lighthouse gives riders a reference as they move. The endless swells and the hull share a continuous moving surface. Foam spills across its forward face, older films drain behind it and a loaded rail throws water across the wake. Distant gulls, spray and the night beacon animate separately.
+The camera looks across the moving face toward the headland. The stable lighthouse gives riders a reference as they move. The endless swells and the hull share a continuous moving surface. Foam spills across its forward face, older films drain behind it and a loaded rail throws water across the wake. Spray lifts off the crests and the lighthouse beacon brightens and fades at night.
 
 | Asset | Local file |
 | --- | --- |
@@ -17,6 +17,12 @@ The coastal paintings, foam and surfer artwork were generated with the built-in 
 ## Water materials
 
 The built-in GPT Image tool supplied both material plates. The [wind ripple map](../src/art/wind-ripples.webp) packs the two signed slopes of a periodic 768 px height field into red and green. Blue carries the original elevation. The [submerged reef](../src/art/reef-bed.webp) supplies diffuse colour along the refracted view ray. Sky and headland radiance come from the active coastal painting.
+
+**Bioluminescent plankton**
+
+The built-in GPT Image tool produced the [plankton emission texture](../src/art/plankton.webp). Moonlit crests and the board wake excite it as they pass through drifting patches. The broad blue component supplies subsurface light and the cyan grains brighten in freshly disturbed water. A short-range light at the wetted rail carries the glow onto the underside of the board and rider. [Gameplay at normal speed](qa/plover-point/bioluminescent-surf.mp4)
+
+> Use case: stylized-concept. Create a production game WATER EMISSION texture, square, seamless horizontally and vertically, filling the entire image, an orthographic macro view straight down on a small patch of disturbed bioluminescent Pacific seawater at midnight. Luminous blue dinoflagellate colonies shear apart in water. Think long-exposure marine photography: three or four loose sinuous eddies of ink-blue light, interrupted tapered threads of glowing electric cyan beads, delicate pearls of pale turquoise concentrated along tiny turbulent shear lines. The light diffuses into indigo-blue mist UNDER the fine pinpoints. There are quiet irregular pockets and gaps: about 65 percent nearly black seawater, 25 percent very soft dim blue irregular density, 10 percent brisk blue-green flecks and fine luminous fragments clustered together on the arcs. Varied scale, broken asymmetric open wisps, sparse little satellite clusters; finest grains a few pixels across at 1024px, some brighter clustered flecks readable at mip sizes. Rich optical falloff in softer blue around the brighter mint-cyan cores. Make a continuous fragment of a larger flowing field so strands may leave and re-enter edges. No complete whirlpool, parallel stripes, lace ring outlines, star shapes, five-point sparkles, lens flares, land, board, sky, horizon, white ordinary sea foam or text. Black background is opaque and denotes zero emitted light. High fidelity liquid detail. This will be mapped onto dynamically breaking water and a moving surfboard wake; illumination and animation are supplied by the game.
 
 **Wind-ripple height plate**
 

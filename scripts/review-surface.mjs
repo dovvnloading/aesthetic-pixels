@@ -45,6 +45,8 @@ try{
     for(const light of ['day','dusk','moon']){
       game.setLight(light);game.render(original,1,gate);
       const base=sample(),still=difference(base,sample());
+      const plankton=u.planktonMap.value;u.planktonMap.value=clear;
+      const emissionMap=difference(base,sample());u.planktonMap.value=plankton;
       const reflection=u.riderReflection.value;u.riderReflection.value=clear;
       const subject=difference(base,sample());u.riderReflection.value=reflection;
       const sun=u.glintColor.value.clone();u.glintColor.value.set(0,0,0);
@@ -52,7 +54,7 @@ try{
       // Freeze rider, direction, camera and course. Advance the material clock.
       u.time.value+=.75;const motion=difference(base,sample());
       game.render(translated,0,gate);const rebase=difference(base,sample());
-      records.push({light,still,subject,glints,motion,rebase});
+      records.push({light,still,subject,glints,motion,rebase,emissionMap});
     }
     // Isolate the optical contribution of the spilling crest through the
     // actual gameplay lens, including the middle-distance water.
@@ -70,18 +72,42 @@ try{
       const seam=difference(withFoam,sample(true));
       breakers.push({direction,visible,seam});
     }
-    return {records,breakers};
+    const blooms=[];
+    for(const direction of [1,-1]){
+      const ride=new EndlessRun(direction);
+      game.setLight('moon');
+      for(const seconds of [8,19,42]){
+        while(ride.state.time<seconds-.001){
+          ride.step({steer:0,drift:true},.125);
+          if(ride.state.time>seconds-1.2)game.render(ride.state,.125,{gateIndex:ride.gateIndex});
+        }
+        // Keep the same board, camera, water and moon when isolating the wake.
+        const lit=sample(),wakeMaterial=game.wake.mesh.material;
+        wakeMaterial.uniforms.night={value:0};
+        const wake=difference(lit,sample());wakeMaterial.uniforms.night=u.night;
+        const moon=u.night.value;u.night.value=0;
+        const water=difference(lit,sample());u.night.value=moon;
+        blooms.push({direction,seconds,wake,water});
+      }
+    }
+    return {records,breakers,blooms};
   });
+  assert.deepEqual(errors,[]);
   for(const row of results.records){
     console.log(row);
     assert.equal(row.still.changed,0);
     assert.ok(row.subject.changed>40 && row.glints.changed>80);
     assert.ok(row.motion.mean>1.8 && row.motion.changed>10000);
     assert.ok(row.rebase.mean<.6);
+    if(row.light!=='moon')assert.equal(row.emissionMap.changed,0);
   }
   for(const row of results.breakers){
     console.log(row);
     assert.ok(row.visible.changed>900 && row.seam.mean<.65,JSON.stringify(row));
   }
-  assert.deepEqual(errors,[]);
+  for(const row of results.blooms){
+    console.log(row);
+    if(row.seconds===19)assert.ok(row.wake.changed===0 && row.water.changed===0,JSON.stringify(row));
+    else assert.ok(row.wake.changed>150 && row.water.changed>3000,JSON.stringify(row));
+  }
 }finally{await browser.close();await server.close()}

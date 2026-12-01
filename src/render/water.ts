@@ -3,6 +3,7 @@ import { NEAR_WATER_STEP, WAVE_GLSL } from '../sim/waves.ts';
 import type { Paintings } from './paint.ts';
 import {coastlineTexture,distantSurfGLSL} from './distant-surf.ts';
 import {surfaceLightGLSL} from './surface-light.ts';
+import {planktonGLSL} from './bioluminescence.ts';
 
 export const coastMaskGLSL = /* glsl */ `
 uniform sampler2D shoreline;
@@ -49,7 +50,8 @@ export function createWater(art: Paintings) {
     frame: { value: new THREE.Vector4(1, 1, 0, 0) },
     surfaceMap: { value: art.seaLace }, foamMap: { value: art.foamBreakup }, windRipples:{value:art.windRipples},reefBed:{value:art.reefBed},
     breakerFoam:{value:art.breakerFoam},spillingCrest:{value:art.spillingCrest},crestPlumes:{value:art.crestPlumes},
-    waveGlass:{value:art.waveGlass},crossSea:{value:art.crossSea},
+    waveGlass:{value:art.waveGlass},crossSea:{value:art.crossSea},planktonMap:{value:art.plankton},
+    planktonPatches:{value:[new THREE.Vector4(),new THREE.Vector4(),new THREE.Vector4()]},
     time: { value: 0 }, direction: { value: 1 },
     foamColor: { value: new THREE.Vector3(.94, .96, .87) },
     glassColor: { value: new THREE.Vector3(.14, .65, .65) },
@@ -116,6 +118,7 @@ export function createWater(art: Paintings) {
       ${frameGLSL}
       ${coastMaskGLSL}
       ${surfaceLightGLSL}
+      ${planktonGLSL}
       uniform sampler2D foamMap,surfaceMap,breakerFoam,spillingCrest;
       uniform float time, direction, study,courseOffset,endless;
       uniform vec4 buoyPairs[2];
@@ -144,6 +147,7 @@ export function createWater(art: Paintings) {
         vec2 foamUV=vec2(alongCrest,face)*vec2(.096,.135)+vec2(time*.031,-time*.145);
         vec3 broad=texture2D(foamMap,vec2(alongCrest*.043-time*.015,face*.061-time*.035)).rgb;
         vec3 lace=texture2D(foamMap,foamUV+.19*broad.r).rgb;
+        float turbulence, freshFoam;
         if(endless>.5){
           // Fresh water spills down the leading face. A crest outruns the
           // older films, which stretch out and drain on its trailing side.
@@ -183,6 +187,8 @@ export function createWater(art: Paintings) {
           float aeration=exp(-(front-1.0)*(front-1.0)/(1.6+3.*burst))*burst*(.21+.27*bubbles.g);
           color=mix(color,mix(glassColor,foamColor,.33),aeration);
           color=mix(color,chalk,foam);
+          turbulence=backlit*(.64+.53*cells)+.49*remnants+.29*second;
+          freshFoam=cap*(.45+.80*bubbles.g)+.42*remnants+.62*second;
         }else{
           float film=texture2D(surfaceMap,foamUV*1.65+vec2(.26*broad.r,.14*lace.g)).r;
           float lip=face-(broad.r-.49)*1.85;
@@ -195,6 +201,8 @@ export function createWater(art: Paintings) {
           vec3 aerated=mix(glassColor,foamColor,.32);
           color=mix(color,aerated,spill*.28);
           color=mix(color,foamColor*(.81+.10*lace.r+.09*sunlit),clamp(air+lines,0.,.96));
+          turbulence=exp(-lip*lip/11.)*activity+.41*spill;
+          freshFoam=air+.57*lines;
         }
         // Only wetted rails displace water. The aft wash breaks up in world
         // space while the board pulls away from the spray left on its old track.
@@ -214,6 +222,9 @@ export function createWater(art: Paintings) {
         float shadow=exp(-across*across/.14-along*along/1.3);
         color*=1.-.24*shadow;
         color=mix(color,foamColor,washEdge*(.055+.52*speed)*(.24+.76*smoothstep(.32,.72,lace.r)));
+        float railHalo=edge/(.09+.12*speed);
+        turbulence+=speed*ends*wet*exp(-railHalo*railHalo);
+        freshFoam+=1.30*speed*washEdge;
         if(endless>.5){
           float inside=smoothstep(nextGate.x,nextGate.x+.36,world.x)*(1.-smoothstep(nextGate.y-.36,nextGate.y,world.x));
           float band=1.-smoothstep(.045,.19,abs(world.z-nextGate.z+.08*sin(world.x*4.+time)));
@@ -225,8 +236,11 @@ export function createWater(art: Paintings) {
             float contact=(radius-.29)/.09,ring=(radius-.48-.055*sin(time*2.+float(j)))/.047;
             float waterline=exp(-contact*contact),ripple=exp(-ring*ring);
             color=mix(color,foamColor,(.46*waterline+.26*ripple)*(.52+.48*lace.g));
+            turbulence+=.17*ripple;
+            freshFoam+=.25*waterline;
           }
         }
+        color+=(1.-color)*planktonEmission(p,time,turbulence,freshFoam);
         if(study>.5 && study<1.5) color=mix(color,color*vec3(.72,.95,1.13),.75);
         if(study>1.5) color=mix(color,color*vec3(1.08,.92,.90)+vec3(.025,.012,.04),.85);
         gl_FragColor=vec4(color,sea);

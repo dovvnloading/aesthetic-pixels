@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {OCEAN_TILE} from '../sim/endless-wave.ts';
 import {waterHeight} from '../sim/waves.ts';
 import type {SurfState} from '../sim/surf.ts';
+import type {createWater} from './water.ts';
+import {planktonGLSL} from './bioluminescence.ts';
 
 interface Release {
   x:number; y:number; z:number; dx:number; dz:number; vx:number; vz:number;
@@ -10,7 +12,7 @@ interface Release {
 
 // Cross-sections of the water leaving the rail. The outside edge follows a
 // ballistic arc, while the inside edge stays on the moving surface.
-export function createRailSpray(foam:THREE.Texture,color:THREE.IUniform<THREE.Vector3>){
+export function createRailSpray(sea:ReturnType<typeof createWater>['uniforms']){
   const capacity=36,columns=6,lifetime=.53;
   const geometry=new THREE.BufferGeometry(),indices:number[]=[];
   const positions=new THREE.Float32BufferAttribute(new Float32Array(capacity*columns*3),3);
@@ -23,11 +25,14 @@ export function createRailSpray(foam:THREE.Texture,color:THREE.IUniform<THREE.Ve
   }
   geometry.setIndex(indices);geometry.setDrawRange(0,0);
   const material=new THREE.ShaderMaterial({
-    uniforms:{foam:{value:foam},color},transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
-    vertexShader:`attribute vec4 film;varying vec4 wash;
-      void main(){wash=film;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    uniforms:{foam:sea.breakerFoam,color:sea.foamColor,night:sea.night,time:sea.time,planktonMap:sea.planktonMap,
+      planktonPatches:sea.planktonPatches,courseOffset:sea.courseOffset},
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
+    vertexShader:`attribute vec4 film;varying vec4 wash;varying vec2 waterPos;uniform float courseOffset;
+      void main(){wash=film;waterPos=position.xz+vec2(0.,courseOffset);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`
-      uniform sampler2D foam;uniform vec3 color;varying vec4 wash;
+      ${planktonGLSL}
+      uniform sampler2D foam;uniform vec3 color;uniform float time;varying vec4 wash;varying vec2 waterPos;
       void main(){
         float q=wash.y;
         vec3 air=texture2D(foam,vec2(wash.x*.42+.23*wash.z,q*.80-.48*wash.z)).rgb;
@@ -35,7 +40,9 @@ export function createRailSpray(foam:THREE.Texture,color:THREE.IUniform<THREE.Ve
         float ragged=1.-smoothstep(.58+.36*veins,1.,q);
         float opacity=wash.w*ragged*(.11+.73*veins)*(.56+.44*q);
         if(opacity<.012)discard;
-        gl_FragColor=vec4(color*mix(vec3(.55,.87,.92),vec3(1.),air.g),opacity);
+        vec3 filmColor=color*mix(vec3(.55,.87,.92),vec3(1.),air.g);
+        vec3 light=planktonEmission(waterPos,time,wash.w*(1.-q),wash.w*(.35+veins));
+        gl_FragColor=vec4(mix(filmColor,vec3(.13,.86,1.),max(light.g,light.b))+(1.-filmColor)*light*.24,opacity);
       }`,
   });
   const mesh=new THREE.Mesh(geometry,material);mesh.frustumCulled=false;mesh.renderOrder=2;
