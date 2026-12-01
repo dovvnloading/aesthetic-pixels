@@ -48,6 +48,10 @@ try {
   await page.keyboard.down('a');await page.waitForFunction(()=>JSON.parse(document.querySelector('#lab-output').textContent).vx< -2);await page.keyboard.up('a');
   await page.keyboard.down('d');await page.waitForFunction(()=>JSON.parse(document.querySelector('#lab-output').textContent).vx>2);await page.keyboard.up('d');
   await page.keyboard.press('Escape');assert.ok(await page.locator('#pause-dialog').evaluate(d=>d.open));
+  await page.locator('#pause-dialog [data-open=help-dialog]').click();
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#pause-dialog').evaluate(d=>d.open));
+  assert.ok(await page.locator('#pause-dialog [data-open=help-dialog]').evaluate(b=>b===document.activeElement));
   await page.locator('#resume').click();await page.locator('#photo').click();
   const downloadPromise=page.waitForEvent('download');await page.locator('#save-photo').click();
   const photo=await downloadPromise;assert.match(photo.suggestedFilename(),/aftertide-dusk.*\.png$/);assert.equal(await photo.failure(),null);

@@ -103,12 +103,21 @@ async function boot(){
   icon('sound-icon',soundEnabled?'sound':'muted');audio.pause(pauseSound());savePreferences();
   if(enabled&&!soundEnabled)toast('Tap the sound button to enable audio.');
  }
+ let pauseOrigin: HTMLElement | null = null;
  function closeDialog(){
+  pauseOrigin=null;
   activeDialog?.close();activeDialog=null;clearInput();audio.pause(pauseSound());last=performance.now();
   if(started&&!photo)canvas.focus({preventScroll:true});
  }
+ function dismissDialog(){
+  const origin=pauseOrigin;
+  closeDialog();
+  if(origin){openDialog('pause-dialog');origin.focus({preventScroll:true})}
+ }
  function openDialog(id:string){
-  if(photo)return;closeDialog();activeDialog=el<HTMLDialogElement>(id);
+  if(photo)return;
+  const origin=activeDialog?.id==='pause-dialog' ? activeDialog.querySelector<HTMLElement>('[data-open="'+id+'"]') : null;
+  closeDialog();pauseOrigin=origin;activeDialog=el<HTMLDialogElement>(id);
   if(id==='report-dialog'){
    el('report-direction').textContent=preferences.direction===1?'Right-hand reef':'Left-hand reef';
    el('report-gate').textContent=distanceText(Math.max(0,courseGate(run.gateIndex,preferences.direction).distance-run.state.rideDistance));
@@ -147,7 +156,7 @@ async function boot(){
  function takeHelm(){if(started&&drifting)setDrifting(false)}
  function enterPhoto(){
   closeDialog();clearInput();photo=true;document.body.classList.add('is-photo');
-  el('photo-panel').hidden=false;el<HTMLInputElement>('photo-zoom').value='1';el('photo-zoom').style.setProperty('--level','37.5%');
+  el('photo-panel').hidden=false;el<HTMLInputElement>('photo-zoom').value='1';el('photo-zoom').style.setProperty('--level','37.5%');el('lens-value').textContent='1.00×';
   el('save-photo').focus();audio.pause(true);
  }
  function leavePhoto(){
@@ -161,12 +170,13 @@ async function boot(){
    link.href=renderer.capture();link.click();toast('Postcard saved.');
   }catch{toast('That photograph couldn’t be saved. Please try again.')}
  }
+ el('launch-label').textContent='Start surfing';
  el<HTMLButtonElement>('start').disabled=false;
  el<HTMLButtonElement>('watch').disabled=false;
  el('start').onclick=()=>enterWater();el('watch').onclick=()=>enterWater(true);
  el('swell-report').onclick=()=>openDialog('report-dialog');
  document.querySelectorAll<HTMLElement>('[data-open]').forEach(button=>button.onclick=()=>openDialog(button.dataset.open!));
- el('home').onclick=e=>{e.preventDefault();openDialog('pause-dialog')};
+ el('home').onclick=e=>{e.preventDefault();openDialog(started?'pause-dialog':'report-dialog')};
  el('drift').onclick=()=>{if(!started)enterWater(true);else setDrifting(!drifting)};
  el('sound').onclick=()=>void changeSound(!soundEnabled);
  el('light').onclick=()=>openDialog('light-dialog');
@@ -177,19 +187,19 @@ async function boot(){
  el('return-shore').onclick=returnToShore;
  el<HTMLInputElement>('photo-zoom').oninput=e=>{
   const value=Number((e.target as HTMLInputElement).value);
-  renderer.setZoom(value);el('photo-zoom').style.setProperty('--level',((value-.7)/.8*100)+'%');
+  renderer.setZoom(value);el('lens-value').textContent=value.toFixed(2)+'×';el('photo-zoom').style.setProperty('--level',((value-.7)/.8*100)+'%');
  };
  document.querySelectorAll<HTMLDialogElement>('dialog').forEach(dialog=>{
-  dialog.querySelectorAll<HTMLElement>('[data-close]').forEach(b=>b.onclick=closeDialog);
-  dialog.addEventListener('cancel',e=>{e.preventDefault();closeDialog()});
+  dialog.querySelectorAll<HTMLElement>('[data-close]').forEach(b=>b.onclick=dismissDialog);
+  dialog.addEventListener('cancel',e=>{e.preventDefault();dismissDialog()});
   dialog.addEventListener('click',e=>{
    if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();
-   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog();
+   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismissDialog();
   });
  });
  document.querySelectorAll<HTMLButtonElement>('[data-light]').forEach(b=>b.onclick=()=>changeLight(b.dataset.light as Light));
  document.querySelectorAll<HTMLButtonElement>('[data-direction]').forEach(b=>b.onclick=()=>{
-  preferences.direction=Number(b.dataset.direction) as 1|-1;applyComfort();savePreferences();run.setDirection(preferences.direction);closeDialog();
+  preferences.direction=Number(b.dataset.direction) as 1|-1;applyComfort();savePreferences();run.setDirection(preferences.direction);dismissDialog();
   toast(preferences.direction===1?'Right-hand break selected.':'Left-hand break selected.');
  });
  el('mixer-enable').onclick=()=>void changeSound(!soundEnabled);
@@ -213,7 +223,7 @@ async function boot(){
  function pulse(sign:number){tapSteer=sign;tapUntil=run.state.time+.15}
  window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
-  if(k==='escape'){e.preventDefault();if(photo)leavePhoto();else if(activeDialog)closeDialog();else if(started)openDialog('pause-dialog');return}
+  if(k==='escape'){e.preventDefault();if(photo)leavePhoto();else if(activeDialog)dismissDialog();else if(started)openDialog('pause-dialog');return}
   if(e.ctrlKey||e.altKey||e.metaKey||isField(e.target)||activeDialog)return;
   if(photo){if(k==='p'&&!e.repeat)leavePhoto();return}
   if((k===' '||k==='enter')&&e.target instanceof Element&&e.target.closest('button,a'))return;
@@ -259,7 +269,7 @@ async function boot(){
   padSteer=Math.sign(x)*clamp((Math.abs(x)-.14)/.86,0,1)||pressed(15)-pressed(14);
   const now=pressed(0)+2*pressed(1)+4*pressed(9),down=now&~padButtons;padButtons=now;
   if(document.hidden)return;
-  if(activeDialog||photo){if(down&6||activeDialog?.id==='pause-dialog'&&(down&1)){if(photo)leavePhoto();else closeDialog()}return}
+  if(activeDialog||photo){if(down&6||activeDialog?.id==='pause-dialog'&&(down&1)){if(photo)leavePhoto();else dismissDialog()}return}
   if(!started&&(down&5))enterWater();
   else if(started&&(down&4))openDialog('pause-dialog');
   if(padSteer&&started)takeHelm();
@@ -274,14 +284,19 @@ async function boot(){
   const s=state(),touch=coarse.matches||innerWidth<=700,gate=courseGate(run.gateIndex,preferences.direction,preferences.assist);
   el('state-label').textContent=inspection?s.mode:distanceText(s.rideDistance);
   el('session-eyebrow').textContent=drifting?'Drift mode':'Endless surf';
-  el('footer-subtitle').textContent=run.gates+' '+(run.gates===1?'gate':'gates')+' · '+run.streak+' in a row';
+  el('gate-count').textContent=String(run.gates);
+  el('streak-count').textContent=String(run.streak);
   el('touch-controls').hidden=!started||!touch||!!inspection;
   el('control-hint').hidden=!preferences.hints;
   const recent=s.time-run.lastGateTime<1.7;
   el('surf-prompt').hidden=!started||!!inspection||!preferences.hints;
   el('prompt-text').textContent=recent?(run.lastGateMade?'Through the flags · '+run.streak+' in a row':'Next pair ahead'):
    run.gateIndex===0?'Steer between the flags':'Next pair · '+Math.max(0,Math.ceil(gate.distance-s.rideDistance))+' m';
-  el('rail-meter').style.setProperty('--turn',String(s.railAngle/.48));
+  el('bank-needle').style.transform='rotate('+clamp(s.railAngle/.48,-1,1)*48+'deg)';
+  const toGate=Math.max(0,gate.distance-s.rideDistance);
+  const previousGate=run.gateIndex ? courseGate(run.gateIndex-1,preferences.direction,preferences.assist).distance : 0;
+  el('gate-progress').style.transform='scaleX('+clamp(1-toGate/(gate.distance-previousGate),0,1)+')';
+  el('surf-prompt').classList.toggle('clean-pass',recent&&run.lastGateMade);
   if(!started||activeDialog?.id==='report-dialog')drawForecast(el<HTMLCanvasElement>('swell-chart'),s);
   if(telemetry){
    const sorted=[...frameTimes].sort((a,b)=>a-b);

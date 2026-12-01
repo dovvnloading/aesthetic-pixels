@@ -18,9 +18,21 @@ The coastal paintings, foam and surfer artwork were generated with the built-in 
 
 The built-in GPT Image tool supplied both material plates. The [wind ripple map](../src/art/wind-ripples.webp) packs the two signed slopes of a periodic 768 px height field into red and green. Blue carries the original elevation. The [submerged reef](../src/art/reef-bed.webp) supplies diffuse colour along the refracted view ray. Sky and headland radiance come from the active coastal painting.
 
+**Title swell and surf chart**
+
+The built-in GPT Image tool produced the [main title painting](../src/art/title-swell.webp) and [illustrated reef chart](../src/art/point-chart.webp). The riding dial reads the simulated rail angle. The gate indicator measures distance between the previous and upcoming buoy pairs.
+
+Title painting prompt
+
+> Cinematic AAA indie surfing game main title key art, widescreen landscape 16:9 full bleed, absolutely no typography or letters. Pacific evening with a colossal sculptural translucent jade wave curling from upper right toward center, distant white lighthouse and dark pines on a far right ochre headland, last rays catching spray as soft vermilion ember highlights. A tiny solitary female longboarder orange rashguard glides on a cream longboard on the lower RIGHT third. Understated solitary feeling. Exceptional hand-painted gouache and traditional animation background art with subtle screenprint grain and delicious confident broad brush shapes, dark petrol and indigo shadow palette, mint jade lip, horizon stripe pale apricot sunlit pink coral. Crucial graphic composition: far left 45 percent nearly solid dark midnight petrol water shadow, minimal lines for placing very large game typography later, art rises into dramatically detailed wave and glowing sky in right two thirds. No borders, no legends, no UI, no emblems, no text.
+
+Reef chart prompt
+
+> Landscape 3:2 image, authentic hand engraved nautical pilot chart illustration of Plover Point, a fictional Pacific reef pointbreak. Overhead survey drawing, Pacific water across the left two thirds, hook-shaped sandy peninsula and cliff shore from upper right to lower right, a tiny illustrated lighthouse on the right, hatched rocks and sparse clusters of Monterey pines. Subtle bathymetric contour lines and offshore reef stippling, two little vermilion navigation buoys, tiny arrows indicate swell approach. Cream rag paper, fine dark prussian blue ink, muted sage land, pale turquoise wash in water, a worn nineteenth-century hydrographic survey aesthetic. A beautiful functional illustrated map to embed inside a surf game's surf report. Full bleed. No border, text, letters, numbers, fake labels, UI or title.
+
 **Plover Point interface print**
 
-The shore pass and menu plates use the [Plover Point relief print](../src/art/point-print.webp), generated with the built-in GPT Image tool. The mixer faders and channel symbols are hand-drawn interface elements.
+The earlier shore pass and menu plates used the [Plover Point relief print](../src/art/point-print.webp), generated with the built-in GPT Image tool. The mixer faders and channel symbols are hand-drawn interface elements.
 
 > Landscape 3:2 collectible Pacific surf club relief-print illustration on warm uncoated ivory paper. Borderless vintage Japanese woodblock meets 1960s California surf poster, exquisitely carved irregular fine wave hatching, bold blue-black ink, seafoam and jade water, vermilion sun low over a small distant headland lighthouse on the upper right. A single long curling wave sweeps diagonally across the lower left, cream foam like carved feathers. Limited four spot colors, visible subtle paper grain, graphic negative space and a calm horizon. Full-bleed physical print flat scan. Absolutely no lettering, no numbers, no seals, no typography, no border, no interface.
 

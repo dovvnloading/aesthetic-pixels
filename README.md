@@ -1,5 +1,7 @@
 # Aftertide
 
+[![The Aftertide title screen. A longboarder rides beneath the painted crest at Plover Point.](docs/media/title-screen.jpg)](https://dovvnloading.github.io/aesthetic-pixels/)
+
 **[Surf Plover Point in your browser](https://dovvnloading.github.io/aesthetic-pixels/)** · [Drift at sunset](https://dovvnloading.github.io/aesthetic-pixels/?drift=1&light=dusk) · [Ride in moonlight](https://dovvnloading.github.io/aesthetic-pixels/?play=1&light=moon)
 
 An endless Pacific break, a longboard, and a lighthouse on the headland. The swell carries you forward. Lean onto a rail to carve across the wave, aim between the buoy flags, then let the board settle beneath you. Miss a pair and the streak resets. The wave keeps going.
@@ -29,7 +31,7 @@ Switch the time of day to **Moonlight** and watch the water just behind the boar
 
 Enable sound to hear the difference between a distant reef breaking and water hissing against the rail. The soundtrack rotates through four instrumentals, including *Rip Current Relay*, a drum-and-bass and ska-punk track. For a ride with just the coast and the board, open **Surf settings → Sound mixer** and pull **Music** to zero.
 
-![The illustrated sound mixer in use. The music and board-effect faders move independently while the master and coastal ambience levels stay fixed.](docs/media/sound-mixer.gif)
+![The sound mixer in use. The music and board-effect faders move independently while the master and coastal ambience levels stay fixed.](docs/media/sound-mixer.gif)
 
 **Master** sets the overall level. **Coastal ambience** controls the cove, reef, wind, and distant gulls. **Board effects** controls rail wash and paddle strokes. Changes are audible in the mixer and saved in the browser for the next session.
 
@@ -58,4 +60,4 @@ The browser reviews drive the standalone build through its player controls. They
 
 ## Behind Plover Point
 
-The ocean surface, longboard, and articulated rider run in Three.js. The coastal paintings and the interface relief print were made with GPT Image, the surfer was rigged with Meshy, the music was made in Suno Studio, and the coastal effects were made with ElevenLabs. The original pixel prototype is preserved alongside the current game. [Art and audio notes](docs/art-direction.md) · [Original prototype](prototype/) · [AGPL-3.0 license](LICENSE)
+The ocean surface, longboard, and articulated rider run in Three.js. The coastal paintings, title artwork, and reef chart were made with GPT Image, the surfer was rigged with Meshy, the music was made in Suno Studio, and the coastal effects were made with ElevenLabs. The original pixel prototype is preserved alongside the current game. [Art and audio notes](docs/art-direction.md) · [Original prototype](prototype/) · [AGPL-3.0 license](LICENSE)
