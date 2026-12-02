@@ -6,8 +6,9 @@ import {replayInput} from '../src/qa/replay-input.ts';
 
 // Render every simulation tick with the production camera. The capture clock
 // stays at 60 fps even if the recording machine needs longer to draw a frame.
-export async function gameplayFrames(direction:1|-1=1,lineup=false){
+export async function gameplayFrames(direction:1|-1=1,lineup=false, rider:'female'|'male'='female'){
   const [paintings,surfer]=await Promise.all([loadPaintings(),loadSurfer()]);
+  await surfer.selectRider(rider);
   const canvas=document.createElement('canvas');
   canvas.style.width='1600px';canvas.style.height='900px';
   document.body.append(canvas);

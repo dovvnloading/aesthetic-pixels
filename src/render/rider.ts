@@ -20,7 +20,7 @@ function longboard() {
   return new THREE.Mesh(geometry,resin);
 }
 
-export function createRider(surfer: Awaited<ReturnType<typeof loadSurfer>>) {
+export function createRider(surfer: Pick<Awaited<ReturnType<typeof loadSurfer>>, 'body' | 'update'>) {
   const rider=new THREE.Group();
   const board=longboard();
   board.receiveShadow=true;

@@ -10,6 +10,8 @@ An endless Pacific break, a longboard, and a lighthouse on the headland. The swe
 
 ## Pick a line
 
+Choose **Female** or **Male** on shore. Your browser remembers your surfer. To switch after a ride, pause and choose **Return to shore**.
+
 Choose **Start surfing** to steer, or **Drift mode** to let the board follow the gates. A steering input takes over from Drift. Under **Surf settings → Surf controls**, you can reverse the break, widen the gates, steady the camera, or hide the steering hints.
 
 | Playing with | How to steer |

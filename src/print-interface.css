@@ -231,3 +231,8 @@ kbd { background-image: url("./art/interface/gold.webp"); }
 @media (max-width: 360px) {
   .direction-options button { padding-inline: 6px; }
 }
+.rider-choice { display:flex; align-items:center; gap:5px; margin-top:14px; color:var(--cream); }
+.rider-choice span { margin-right:5px; }
+.rider-choice button { padding:6px 16px; min-height:34px; background:var(--badge) center/100% 100%; color:var(--cream); }
+.rider-choice button[aria-pressed="true"] { background-image:var(--ticket); color:var(--ink); }
+.rider-choice + .intro-actions { margin-top:10px; }

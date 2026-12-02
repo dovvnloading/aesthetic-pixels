@@ -20,8 +20,8 @@ try {
   },[process.env.REFERENCE_GLB?'/reference-rider.glb':undefined,process.argv.includes('--left')?-1:1,process.argv.includes('--contour')||process.argv.includes('--glutes')?2:1]);
   const wrists=process.argv.includes('--wrists');
   if(gameplay){
-    const draw=await page.evaluateHandle(async ([direction,idle])=>(await import('/scripts/gameplay-views.ts')).gameplayFrames(direction,idle),
-      [process.argv.includes('--left')?-1:1,lineup]);
+    const draw=await page.evaluateHandle(async ([direction,idle,rider])=>(await import('/scripts/gameplay-views.ts')).gameplayFrames(direction,idle,rider),
+      [process.argv.includes('--left')?-1:1,lineup,process.argv.includes('--male')?'male':'female']);
     const ranges=hull?[[lineup?'lineup':'ride',0,lineup?360:960]]:[['pop-up',195,96],['return',624,192]];
     for(const [name,start,count] of ranges){
       const stride=hull?2:1;

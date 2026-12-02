@@ -43,6 +43,8 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('#light').click();await page.locator('[data-light=dusk]').click();await page.keyboard.press('Escape');
   await page.locator('#sound').click();await page.locator('#sound[aria-pressed=true]').waitFor();
+  await page.locator('[data-rider=male]').click();
+  await page.locator('[data-rider=male][aria-pressed=true]').waitFor();
   await page.locator('#start').click();await waitForTravel(page,25);
   const dial = await page.locator('.bank-dial').boundingBox();
   const needle = await page.locator('#bank-needle').boundingBox();
@@ -71,6 +73,9 @@ try {
   const distance=(await stats(page)).distance;await waitForTravel(page,distance+5);
   await open(page,'?telemetry=1');
   assert.equal(await page.locator('#light-label').innerText(),'Golden hour');
+  assert.equal(await page.locator('[data-rider=male]').getAttribute('aria-pressed'),'true');
+  await page.locator('[data-rider=female]').click();
+  await page.locator('[data-rider=female][aria-pressed=true]').waitFor();
   await page.locator('#settings').click();
   assert.equal(await page.locator('#music').inputValue(),'0');
   assert.equal(await page.locator('#coast').inputValue(),'1');

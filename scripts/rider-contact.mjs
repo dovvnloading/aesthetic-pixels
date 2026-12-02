@@ -5,7 +5,8 @@ import {createRider} from '../src/render/rider.ts';
 import {createSurferAnimator} from '../src/render/surfer-animation.ts';
 
 // The test runner has no image decoder. Keep the production skin, meshes and animation tracks.
-export async function contactRig(asset=new URL('../src/art/plover-surfer.glb',import.meta.url)) {
+const sharedRider = new URL('../src/art/plover-surfer.glb',import.meta.url);
+async function readRig(asset) {
   const data=readFileSync(asset);
   const end=20+data.readUInt32LE(12);
   const model=JSON.parse(data.toString('utf8',20,end));
@@ -14,7 +15,13 @@ export async function contactRig(asset=new URL('../src/art/plover-surfer.glb',im
   const padding=Buffer.alloc((4-json.length%4)%4,32);
   const glb=Buffer.concat([data.subarray(0,20),json,padding,data.subarray(end)]);
   glb.writeUInt32LE(glb.length,8);glb.writeUInt32LE(json.length+padding.length,12);
-  const {scene,animations}=await new GLTFLoader().parseAsync(Uint8Array.from(glb).buffer,'');
+  return new GLTFLoader().parseAsync(Uint8Array.from(glb).buffer,'');
+}
+
+export async function contactRig(asset=sharedRider) {
+  const model=await readRig(asset);
+  const scene=model.scene;
+  const animations=model.animations.length ? model.animations : (await readRig(sharedRider)).animations;
   const mesh=scene.getObjectByName('Mesh0');
   const animator=createSurferAnimator(scene,animations,mesh.skeleton);
   const {rider}=createRider(animator);
