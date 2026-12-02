@@ -33,8 +33,12 @@ async function boot(){
  const params=new URLSearchParams(location.search),lab=params.get('lab')==='1';
  const canvas=el<HTMLCanvasElement>('sea'),audio=new OceanAudio();
  let renderer:CoastalRenderer;
+ let selectRider: Awaited<ReturnType<typeof loadSurfer>>['selectRider'];
+ let switchingRider = false;
  try{
   const [paintings,surfer] = await Promise.all([loadPaintings(),loadSurfer()]);
+  selectRider=surfer.selectRider;
+  await selectRider(preferences.rider);
   renderer=new CoastalRenderer(canvas,paintings,surfer);
  }catch(error){
   console.error('The coastal renderer could not start.',error);
@@ -138,6 +142,7 @@ async function boot(){
   if(announce)toast(value?'Drift is steering.':'You have the board.');
  }
  function enterWater(drift=false,restoreSound=true){
+  if(switchingRider)return;
   surfLab?.cancel(false);inspection=undefined;started=true;captureFrozen=false;
   run=new EndlessRun(preferences.direction);clearInput();setDrifting(drift,false);
   el('intro').hidden=true;el('play-heading').hidden=false;el('pause').hidden=false;
@@ -169,6 +174,30 @@ async function boot(){
    link.href=renderer.capture();link.click();toast('Postcard saved.');
   }catch{toast('That photograph couldn’t be saved. Please try again.')}
  }
+ const riderButtons = document.querySelectorAll<HTMLButtonElement>('[data-rider]');
+ function refreshRiderChoice() {
+  for (const button of riderButtons) {
+   button.disabled = switchingRider;
+   button.setAttribute('aria-pressed', String(button.dataset.rider === preferences.rider));
+  }
+ }
+ refreshRiderChoice();
+ for (const button of riderButtons) button.onclick = async () => {
+  const choice = button.dataset.rider === 'male' ? 'male' : 'female';
+  if (switchingRider || choice === preferences.rider) return;
+  switchingRider = true;
+  refreshRiderChoice();
+  try {
+   await selectRider(choice);
+   preferences.rider = choice;
+   savePreferences();
+  } catch {
+   toast('Couldn’t load that surfer. Try again.');
+  } finally {
+   switchingRider = false;
+   refreshRiderChoice();
+  }
+ };
  el('launch-label').textContent='Start surfing';
  el<HTMLButtonElement>('start').disabled=false;
  el<HTMLButtonElement>('watch').disabled=false;

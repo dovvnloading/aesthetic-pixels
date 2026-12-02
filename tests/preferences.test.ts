@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readPreferences, type Preferences } from '../src/preferences.ts';
 
 const defaults: Preferences = {
-  version: 1, sound: false, volume: 0.55, music: 1, coast: 1, board: 1, assist: true,
+  version: 1, rider: 'female', sound: false, volume: 0.55, music: 1, coast: 1, board: 1, assist: true,
   reducedMotion: false, hints: true, light: 'day', direction: 1,
 };
 
@@ -23,7 +23,7 @@ test('unknown, missing, and incorrectly typed versions cannot partially apply an
 
 test('a complete valid save round-trips every preference', () => {
   const saved: Preferences = {
-    version: 1, sound: true, volume: 0.37, music: 0, coast: .75, board: .2, assist: false,
+    version: 1, rider: 'male', sound: true, volume: 0.37, music: 0, coast: .75, board: .2, assist: false,
     reducedMotion: true, hints: false, light: 'dusk', direction: -1,
   };
   assert.deepEqual(readPreferences(JSON.stringify(saved)), saved);

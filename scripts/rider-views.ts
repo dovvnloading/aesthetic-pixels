@@ -7,7 +7,10 @@ import { createRider } from '../src/render/rider.ts';
 import { createSurferAnimator } from '../src/render/surfer-animation.ts';
 
 export async function inspection(asset=url,direction:1|-1=1,pixelRatio=1) {
-  const {scene:body,animations} = await new GLTFLoader().loadAsync(asset);
+  const loader = new GLTFLoader();
+  const model = await loader.loadAsync(asset);
+  const body = model.scene;
+  const animations = model.animations.length ? model.animations : (await loader.loadAsync(url)).animations;
   const mesh=body.getObjectByName('Mesh0') as THREE.SkinnedMesh;
   mesh.castShadow=true;
   const animator=createSurferAnimator(body,animations,mesh.skeleton);

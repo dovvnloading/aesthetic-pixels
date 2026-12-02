@@ -8,6 +8,7 @@ The camera looks across the moving face toward the headland. The stable lighthou
 | Sunset coastline | [dusk.webp](../src/art/dusk.webp) |
 | Moonlight coastline | [moon.webp](../src/art/moon.webp) |
 | Rigged surfer | [Game GLB](../src/art/plover-surfer.glb) · [Meshy FBX master](../art-source/meshy/plover-surfer.fbx) · [GPT Image reference](../art-source/meshy/plover-surfer-reference.png) |
+| Male surfer | [Rigged game GLB](../src/art/male-surfer.glb), [Textured Meshy master](../art-source/meshy/male-surfer-master.glb), [GPT Image reference](../art-source/meshy/male-surfer-reference.png) |
 | Flagged course buoy | [course-buoy.webp](../src/art/course-buoy.webp) |
 | Painted foam | [sea-lace.webp](../src/art/sea-lace.webp) |
 | Foam breakup mask | [foam-breakup.webp](../src/art/foam-breakup.webp) |
@@ -158,3 +159,7 @@ The [reef shorebreak](../art-source/audio/reef-break.flac) and [headland wind an
 GPT Image supplied the shell audio marks, tool pictograms, enamel signs, paper tickets and the brass mixer and camera hardware. The six screen titles use separate transparent lettering images. The Plover Letterpress font was traced from generated uppercase, lowercase, numeral and punctuation specimens. The bank pointer rotates on its illustrated gauge and the swell plot stamps printed ink at the actual wave samples.
 
 The steering guide uses two independent full-frame prints. For the right turn, the camera sees the rider side-on with both feet on the deck. The sunset headland in Surf controls and the moonlit lineup in Pause were also generated as separate compositions. Sound mixer retains the original Plover Point relief print.
+
+**Male surfer rig and contact**
+
+The 24,216-triangle game mesh shares the 61-joint skeleton and 13 surf clips. Its skin weights and 36 corrective shapes are fitted to the new body, clothing and hands. The contact test samples the supporting feet in turns, the pelvis in both seated lineups, and the palms during the braced portion of the pop-up. [Pose sheet](qa/plover-point/male-surfer.jpg) and [normal-speed gameplay footage](qa/plover-point/male-surfer-motion.mp4).
