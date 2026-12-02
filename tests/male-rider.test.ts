@@ -51,3 +51,35 @@ test('male skin stays clear through the 00:12 settle on either rail', async () =
     assert.deepEqual(pairs, [], 'Intersecting triangles at 00:12 on break ' + direction);
   }
 });
+
+test('male left paddle-out clears the folded leg between animation keys', async () => {
+  const rig = await contactRig(new URL('../src/art/male-surfer.glb', import.meta.url));
+  const mixer = new AnimationMixer(rig.scene);
+  const clip = rig.animations.find((clip: {name: string}) => clip.name === 'PaddleOutLeft')!;
+  const action = mixer.clipAction(clip).play();
+  action.paused = true;
+  for (const phase of [.073, .383]) {
+    action.time = phase * clip.duration;
+    mixer.update(0);
+    rig.animator.applyClearance?.();
+    rig.rider.updateMatrixWorld(true);
+    assert.deepEqual([...riderIntersections(rig.mesh)], [], 'Left paddle-out phase ' + phase);
+  }
+});
+
+test('male left paddle-out stays clear as the seated pose blends into strokes', async () => {
+  const rig = await contactRig(new URL('../src/art/male-surfer.glb', import.meta.url));
+  const sim = new SurfSimulation(-1);
+  const checkTicks = new Set([30, 36, 57, 66, 108, 147]);
+  rig.animator.update(sim.state);
+  for (let tick = 1; tick <= 147; tick++) {
+    sim.step(tick <= 30 ? undefined : replayInput(tick - 31, -1), 1 / 60);
+    rig.animator.update(sim.state);
+    if (!checkTicks.has(tick)) continue;
+    rig.rider.updateMatrixWorld(true);
+    assert.deepEqual([...riderIntersections(rig.mesh)], [], 'Left gameplay frame ' + tick);
+    for (const [joint, contact] of Object.entries(rig.measure())) {
+      assert.ok(contact.gap >= -.001, joint + ' enters the deck at left gameplay frame ' + tick);
+    }
+  }
+});
