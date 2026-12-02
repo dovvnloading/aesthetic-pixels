@@ -1,12 +1,8 @@
-import '@fontsource/instrument-serif/latin-400.css';
-import '@fontsource/instrument-serif/latin-400-italic.css';
-import '@fontsource/dm-sans/latin-400.css';
-import '@fontsource/dm-sans/latin-500.css';
-import '@fontsource/dm-sans/latin-600.css';
 import { loadSurfer } from './render/surfer.ts';
 import { art, loadPaintings } from './render/paint.ts';
 import { drawForecast } from './swell-report.ts';
 import '../style.css';
+import './print-interface.css';
 import { SurfSimulation, type SurfState } from './sim/surf.ts';
 import {EndlessRun,courseGate} from './sim/endless.ts';
 import { clamp } from './sim/waves.ts';
@@ -20,7 +16,10 @@ const el = <T extends HTMLElement = HTMLElement>(id:string) => {
  if(!node) throw new Error(`Missing interface element: ${id}`);
  return node as T;
 };
-const icon=(id:string,symbol:string)=>document.getElementById(id)?.setAttribute('href',`#i-${symbol}`);
+const signalArt = import.meta.glob<string>('./art/interface/{sun,moon,sound,muted}.webp', { eager: true, query: '?url', import: 'default' });
+function icon(id: string, symbol: 'sun' | 'moon' | 'sound' | 'muted') {
+ el<HTMLImageElement>(id).src = signalArt[`./art/interface/${symbol}.webp`];
+}
 const isField=(t:EventTarget|null)=>t instanceof HTMLElement&&!!t.closest('input,textarea,select,[contenteditable=true]');
 const formatTime=(s:number)=>`${Math.floor(s/60)}:${Math.floor(s%60).toString().padStart(2,'0')}`;
 const distanceText=(metres:number)=>metres<1000?Math.floor(metres)+' m':(metres/1000).toFixed(2)+' km';

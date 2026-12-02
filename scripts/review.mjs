@@ -44,6 +44,12 @@ try {
   await page.locator('#light').click();await page.locator('[data-light=dusk]').click();await page.keyboard.press('Escape');
   await page.locator('#sound').click();await page.locator('#sound[aria-pressed=true]').waitFor();
   await page.locator('#start').click();await waitForTravel(page,25);
+  const dial = await page.locator('.bank-dial').boundingBox();
+  const needle = await page.locator('#bank-needle').boundingBox();
+  assert.ok(dial && needle && needle.width > 0 && needle.height > 0);
+  assert.ok(needle.x >= dial.x && needle.y >= dial.y
+    && needle.x + needle.width <= dial.x + dial.width
+    && needle.y + needle.height <= dial.y + dial.height, 'Bank pointer stays inside its instrument');
   assert.equal((await stats(page)).streak,1);
   await page.keyboard.down('a');await page.waitForFunction(()=>JSON.parse(document.querySelector('#lab-output').textContent).vx< -2);await page.keyboard.up('a');
   await page.keyboard.down('d');await page.waitForFunction(()=>JSON.parse(document.querySelector('#lab-output').textContent).vx>2);await page.keyboard.up('d');

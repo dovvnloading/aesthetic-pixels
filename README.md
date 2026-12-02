@@ -60,4 +60,4 @@ The browser reviews drive the standalone build through its player controls. They
 
 ## Behind Plover Point
 
-The ocean surface, longboard, and articulated rider run in Three.js. The coastal paintings, title artwork, and reef chart were made with GPT Image, the surfer was rigged with Meshy, the music was made in Suno Studio, and the coastal effects were made with ElevenLabs. The original pixel prototype is preserved alongside the current game. [Art and audio notes](docs/art-direction.md) · [Original prototype](prototype/) · [AGPL-3.0 license](LICENSE)
+The ocean surface, longboard, and articulated rider run in Three.js. The coastal paintings, reef chart, interface illustrations, lettering and instrument artwork were made with GPT Image, the surfer was rigged with Meshy, the music was made in Suno Studio, and the coastal effects were made with ElevenLabs. The original pixel prototype is preserved alongside the current game. [Art and audio notes](docs/art-direction.md) · [Original prototype](prototype/) · [AGPL-3.0 license](LICENSE)
