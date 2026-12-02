@@ -15,9 +15,10 @@ try {
   await page.goto(server.resolvedUrls.local[0]+'rider-review');
   const hull=process.argv.includes('--hull'),lineup=process.argv.includes('--lineup');
   const gameplay=hull || process.argv.includes('--gameplay');
+  const assetUrl = process.env.REFERENCE_GLB ? '/reference-rider.glb' : process.argv.includes('--male') ? '/src/art/male-surfer.glb' : undefined;
   if(!gameplay)await page.evaluate(async ([asset,direction,ratio])=>{
     window.shot=await(await import('/scripts/rider-views.ts')).inspection(asset,direction,ratio);
-  },[process.env.REFERENCE_GLB?'/reference-rider.glb':undefined,process.argv.includes('--left')?-1:1,process.argv.includes('--contour')||process.argv.includes('--glutes')?2:1]);
+  },[assetUrl,process.argv.includes('--left')?-1:1,process.argv.includes('--contour')||process.argv.includes('--glutes')?2:1]);
   const wrists=process.argv.includes('--wrists');
   if(gameplay){
     const draw=await page.evaluateHandle(async ([direction,idle,rider])=>(await import('/scripts/gameplay-views.ts')).gameplayFrames(direction,idle,rider),

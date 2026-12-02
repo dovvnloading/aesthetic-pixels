@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {jointClearance} from './joint-clearance.ts';
 import { PADDLE_CYCLE_SECONDS, type SurfState } from '../sim/surf.ts';
 import {createSurferBalance} from './surfer-balance.ts';
 
@@ -33,6 +34,7 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
   const rotationTracks = bones.map(bone => new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',[0],bone.quaternion.toArray()));
   const mesh=body.getObjectByName('Mesh0') as THREE.SkinnedMesh;
   const weights=mesh.morphTargetInfluences!;
+  const applyClearance=jointClearance(mesh);
   const shapeTrack=new THREE.NumberKeyframeTrack(mesh.name+'.morphTargetInfluences',[0],weights);
   const interrupted = mixer.clipAction(new THREE.AnimationClip('Interrupted',1,[...transforms.map(t=>t.track),shapeTrack,...rotationTracks])).play();
   interrupted.paused = true;
@@ -144,11 +146,12 @@ export function createSurferAnimator(body: THREE.Object3D, clips: THREE.Animatio
     mixer.update(0);
     const mount=actions.get('PaddleOut'+side)!;
     balance.apply(s,mount.weight*smooth(mount.time/entryLength,.06,.22));
+    applyClearance?.();
     previousTime = s.time;
     previousAge = s.modeTime;
     previousMount = s.paddlePosture;
     previousMode = s.mode;
     previousSide = s.breakDirection;
   }
-  return { body, update };
+  return { body, update, applyClearance };
 }
