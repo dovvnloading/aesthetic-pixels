@@ -162,4 +162,4 @@ The steering guide uses two independent full-frame prints. For the right turn, t
 
 **Male surfer rig and contact**
 
-The 24,216-triangle game mesh shares the 61-joint skeleton and 13 surf clips. Its skin weights and 36 corrective shapes are fitted to the new body, clothing and hands. The contact test samples the supporting feet in turns, the pelvis in both seated lineups, and the palms during the braced portion of the pop-up. [Pose sheet](qa/plover-point/male-surfer.jpg) and [normal-speed gameplay footage](qa/plover-point/male-surfer-motion.mp4).
+The male surfer has his own 61-joint skinned mesh and 13 animation clips. The paddle-out steers the bracing arm around the raised knee. Pose corrections preserve the surface around bending joints, with a final correction driven by the actual joint rotations after board balance. The regression suite checks supporting limbs against the deck and checks both directions of the 00:12 settle for intersecting triangles. [Pose sheet](qa/plover-point/male-surfer.jpg), [reported frame comparison](qa/plover-point/male-surfer-fit.jpg), and [normal-speed gameplay footage](qa/plover-point/male-surfer-motion.mp4).

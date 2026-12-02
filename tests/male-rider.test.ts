@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AnimationMixer } from 'three';
+import { SurfSimulation } from '../src/sim/surf.ts';
+import { replayInput } from '../src/qa/replay-input.ts';
+import { riderIntersections } from '../scripts/rider-intersections.mjs';
 import { contactRig } from '../scripts/rider-contact.mjs';
 
-test('male rider shares all surf clips and plants his supporting limbs on the deck', async () => {
+test('male rider plays his fitted clips and plants his supporting limbs on the deck', async () => {
   const rig = await contactRig(new URL('../src/art/male-surfer.glb', import.meta.url));
   const mixer = new AnimationMixer(rig.scene);
   assert.equal(rig.animations.length, 13);
   assert.equal(rig.mesh.skeleton.bones.length, 61);
-  assert.equal(rig.mesh.morphTargetInfluences.length, 36);
+  assert.ok(rig.mesh.morphTargetDictionary.JointFit00 !== undefined);
   for (const [name, tags, phases] of [
     ['Trim', ['LeftFoot', 'RightFoot'], [.05, .5, .95]],
     ['CarveLeft', ['RightFoot'], [.05, .5, .85]],
@@ -31,5 +34,20 @@ test('male rider shares all surf clips and plants his supporting limbs on the de
         assert.ok(gap > -.006 && gap < .009, name + ' ' + tag + ' deck gap ' + gap);
       }
     }
+  }
+});
+
+test('male skin stays clear through the 00:12 settle on either rail', async () => {
+  const rig = await contactRig(new URL('../src/art/male-surfer.glb', import.meta.url));
+  for (const direction of [-1, 1] as const) {
+    const sim = new SurfSimulation(direction);
+    rig.animator.update(sim.state);
+    for (let tick = 0; tick < 720; tick++) {
+      sim.step(replayInput(tick, direction), 1 / 60);
+      rig.animator.update(sim.state);
+    }
+    rig.rider.updateMatrixWorld(true);
+    const pairs = [...riderIntersections(rig.mesh)];
+    assert.deepEqual(pairs, [], 'Intersecting triangles at 00:12 on break ' + direction);
   }
 });

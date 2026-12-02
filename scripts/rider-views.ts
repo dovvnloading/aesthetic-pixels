@@ -71,7 +71,7 @@ export async function inspection(asset=url,direction:1|-1=1,pixelRatio=1) {
   return function shot(clip:string,phase:number,angle:keyof typeof views | "LeftHand" | "RightHand" | "LeftFoot" | "RightFoot" | "hipFront" | "hipRear" | "chest" | "glutes" | "legBow" | "legStern" | "legSide" | "seatRear" | "seatProfile" | "seatQuarter", raw=false, weights=false, neutral=false) {
     if(weights)showWeights();else mesh.material=neutral?clay:originalMaterial;
     if(clip==='Bind'){
-      mixer.stopAllAction();mesh.skeleton.pose();mesh.morphTargetInfluences?.fill(0);tick=-1;
+      mixer.stopAllAction();mesh.skeleton.pose();mesh.morphTargetInfluences?.fill(0);animator.applyClearance?.();tick=-1;
     }else if(clip==='Replay'){
       if(tick<0 || phase<tick){mixer.stopAllAction();simulation=new SurfSimulation(direction);tick=0;animator.update(simulation.state);}
       while(tick<phase){simulation.step(replayInput(tick,direction),1/60);tick++;animator.update(simulation.state);}
@@ -80,6 +80,7 @@ export async function inspection(asset=url,direction:1|-1=1,pixelRatio=1) {
       const animation=animations.find(a=>a.name===clip)!;
       const action=mixer.clipAction(animation).play();
       action.paused=true;action.time=animation.duration*phase;mixer.update(0);
+      animator.applyClearance?.();
     }
     let center=clip.startsWith('Carve')||clip==='Trim'?.76:.46;
     if(clip==='Replay')center=.56;
