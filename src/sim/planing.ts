@@ -1,6 +1,7 @@
 import {boardSection,deckHeight,foilHeight} from './board-shape.ts';
 import {endlessField} from './endless-wave.ts';
 import type {SurfState} from './surf.ts';
+import {bowPressure} from './nose-ride.ts';
 import {clamp} from './waves.ts';
 
 const contacts=[-1.05,-.55,0,.55,1.04].flatMap(z=>{
@@ -16,7 +17,9 @@ export class PlaningHull {
   update(s:SurfState,dt:number){
     const sin=Math.sin(s.yaw),cos=Math.cos(s.yaw);
     const height=(beam:number,along:number)=>endlessField(s.x+beam*cos+along*sin,s.z-beam*sin+along*cos,s.time,s.breakDirection).height;
-    const pitch=Math.atan2(height(0,.92)-height(0,-.92),1.84)+.027;
+    const nose=s.nose;
+    const noseLoad=nose ? .009*nose.walk+.148*bowPressure(nose) : 0;
+    const pitch=Math.atan2(height(0,.92)-height(0,-.92),1.84)+.027-noseLoad;
     const bank=clamp(Math.atan2(height(.28,0)-height(-.28,0),.56)+s.railAngle*.88,-.83,.83);
     this.pitchRate+=((pitch-s.pitch)*79-15*this.pitchRate)*dt;
     this.rollRate+=((bank-s.bank)*85-15.2*this.rollRate)*dt;

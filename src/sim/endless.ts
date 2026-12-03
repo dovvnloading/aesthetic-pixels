@@ -3,6 +3,8 @@ import {coastLine,endlessField,OCEAN_TILE} from './endless-wave.ts';
 import {PlaningHull} from './planing.ts';
 import type {SurfState} from './surf.ts';
 
+import {advanceNose,initialNose,crossSteps} from './nose-ride.ts';
+
 const step=1/60,railLimit=5.1;
 const follow=(from:number,to:number,rate:number)=>from+(to-from)*(1-Math.exp(-rate*step));
 const noise=(n:number)=>{let v=Math.imul(n^0x25c1,0x45d9f3b);v=Math.imul(v^(v>>>16),0x45d9f3b);return ((v^(v>>>16))>>>0)/4294967296};
@@ -12,7 +14,7 @@ export function courseGate(index:number,direction:1|-1,roomy=true):Gate{
   const lane=index===0?0:Math.sin(index*1.87+.3)*(2.65+.9*noise(index*3+1));
   return {index,distance,x:coastLine(distance)+direction*lane,halfWidth:roomy?2.35:1.55};
 }
-export interface RunInput {steer:number;drift?:boolean;roomy?:boolean}
+export interface RunInput {steer:number;nose?:boolean;drift?:boolean;roomy?:boolean}
 
 /** Continuous down-the-line travel. Both rails are always playable and there is no terminal state. */
 export class EndlessRun {
@@ -31,7 +33,7 @@ export class EndlessRun {
   private hull=new PlaningHull();
   constructor(direction:1|-1=1){
     const x=coastLine(0),wave=endlessField(x,0,0,direction);
-    this.state={endless:true,mode:'ride',modeTime:0,time:0,x,z:0,y:wave.height-.014,vx:0,vz:-this.speed,
+    this.state={endless:true,nose:initialNose(),mode:'ride',modeTime:0,time:0,x,z:0,y:wave.height-.014,vx:0,vz:-this.speed,
       yaw:Math.PI,bank:0,pitch:0,railAngle:0,hipBalance:0,shoulderBalance:0,armBalance:0,
       waterSpeed:this.speed,paddlePosture:0,rideTime:0,rideDistance:0,totalDistance:0,rides:0,bestRide:0,waveIndex:0,
       breakDirection:direction,face:wave.face,energy:wave.energy,breaking:wave.breaking,spray:0,lastRide:0,
@@ -71,12 +73,15 @@ export class EndlessRun {
     const helm=input.drift?clamp((gate.x-coastLine(gate.distance)-this.lane)*.65,-.82,.82):
       Number.isFinite(input.steer)?clamp(input.steer,-1,1):0;
     this.pressure=follow(this.pressure,helm,9);
+    const nose=s.nose=advanceNose(s.nose!,!!input.nose&&!input.drift,s.face,s.energy,this.pressure,step);
+    const forward=nose.walk/crossSteps;
+    const drag=nose.strain*(nose.stumbled?2.5:1.35);
     const boost=this.lastGateMade?Math.exp(-Math.max(0,s.time-this.lastGateTime)*.70):0;
-    this.speed=follow(this.speed,6.05+.7*Math.sin(s.rideDistance*.021)+.65*s.energy+.85*boost,1.55);
+    this.speed=follow(this.speed,6.05+.7*Math.sin(s.rideDistance*.021)+.65*s.energy+.85*boost-drag,1.55);
     // Ease out rail pressure as the board reaches the edge of the face.
     // Opposite pressure always has full authority, including on the first tick back.
     const edge=clamp((railLimit-Math.sign(helm)*this.lane)/.95,0,1);
-    this.lateral=follow(this.lateral,helm*4.8*edge,helm===0?7.4:5.8);
+    this.lateral=follow(this.lateral,helm*4.8*edge*(1-.52*forward),helm===0?7.4:5.8);
     this.lane=clamp(this.lane+this.lateral*step,-railLimit,railLimit);
     const distance=s.rideDistance+this.speed*step;
     s.z-=this.speed*step;

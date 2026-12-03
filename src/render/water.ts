@@ -58,7 +58,7 @@ export function createWater(art: Paintings) {
     deepColor:{value:new THREE.Vector3(.035,.32,.39)},glintColor:{value:new THREE.Vector3(2.5,1.8,1.05)},
     waterLight:{value:new THREE.Vector3(-.4,.4,-.82).normalize()},skyFrame:{value:new THREE.Vector4()},
     riderReflection:{value:null as THREE.Texture|null},reflectionProjection:{value:new THREE.Matrix4()},reflectionPlane:{value:new THREE.Vector4()},
-    hull: {value:new THREE.Vector4()}, rider: { value: new THREE.Vector2() },
+    bowLoad: {value:0}, hull: {value:new THREE.Vector4()}, rider: { value: new THREE.Vector2() },
     heading: { value: new THREE.Vector2() }, study: { value: 0 },
   };
   const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -123,6 +123,7 @@ export function createWater(art: Paintings) {
       uniform float time, direction, study,courseOffset,endless;
       uniform vec4 buoyPairs[2];
       uniform vec3 nextGate;
+      uniform float bowLoad;
       uniform vec4 hull;
       uniform vec3 foamColor;
       uniform vec2 rider, heading;
@@ -222,6 +223,14 @@ export function createWater(art: Paintings) {
         float shadow=exp(-across*across/.14-along*along/1.3);
         color*=1.-.24*shadow;
         color=mix(color,foamColor,washEdge*(.055+.52*speed)*(.24+.76*smoothstep(.32,.72,lace.r)));
+        if(bowLoad>.015){
+          float bow=smoothstep(.32,1.14,along)*(1.-smoothstep(1.55,1.76,along));
+          float flare=max(0.,1.60-along)*(.16+.26*bowLoad);
+          float ribbon=(edge-flare)/(.035+.13*bowLoad);
+          float froth=exp(-ribbon*ribbon)*bow*bowLoad*(.38+.62*lace.g);
+          color=mix(color,foamColor,froth);
+          freshFoam+=froth;
+        }
         float railHalo=edge/(.09+.12*speed);
         turbulence+=speed*ends*wet*exp(-railHalo*railHalo);
         freshFoam+=1.30*speed*washEdge;

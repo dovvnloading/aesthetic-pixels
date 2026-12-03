@@ -236,3 +236,14 @@ kbd { background-image: url("./art/interface/gold.webp"); }
 .rider-choice button { padding:6px 16px; min-height:34px; background:var(--badge) center/100% 100%; color:var(--cream); }
 .rider-choice button[aria-pressed="true"] { background-image:var(--ticket); color:var(--ink); }
 .rider-choice + .intro-actions { margin-top:10px; }
+
+#nose-ride { touch-action: none; user-select: none; }
+#nose-ride[aria-pressed="true"] { background-image: var(--ticket); color: var(--ink); }
+#nose-ride kbd { margin-left: 3px; }
+.surf-prompt.nose-trim .gate-track i { background: #a5ead7; }
+.surf-prompt.nose-trim.nose-low .gate-track i { background: #ffb368; }
+@media (pointer: coarse), (max-width: 700px) {
+  #nose-ride kbd { display: none; }
+  .is-playing .site-footer nav { gap: 4px; }
+  .is-playing .site-footer nav button { padding-inline: 10px; }
+}

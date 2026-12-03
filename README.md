@@ -44,6 +44,8 @@ Four instrumentals rotate on the water, from the garage guitar of *Outside Line*
 | **Touch** | Use the two rail buttons or press and drag on the water. |
 | **Controller** | Steer with the left stick or D-pad. **A** starts a ride and **Start** pauses it. |
 
+Hold <kbd>Space</kbd>, the **Nose ride** button or the controller’s right trigger to cross-step toward the nose. A steady line on the green face supports a hang five. When the nose dips and the water gets louder, release to step back onto the tail and regain your turn.
+
 <kbd>Esc</kbd> pauses the ride and shows your distance and best gate streak. <kbd>M</kbd> toggles sound. <kbd>H</kbd> brings up the controls.
 
 ### <img src="src/art/interface/photo.webp" width="28" alt=""> Take a postcard home

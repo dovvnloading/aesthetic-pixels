@@ -13,6 +13,7 @@ export interface SurfInput {
   assist: boolean;
 }
 export interface SurfState {
+  nose?: import('./nose-ride.ts').NoseState;
   endless?: boolean;
   time: number;
   x: number;

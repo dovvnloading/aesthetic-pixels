@@ -1,4 +1,5 @@
 import { Bone, MathUtils, Object3D, Quaternion, Skeleton, Vector3 } from 'three';
+import {boardSection} from '../sim/board-shape.ts';
 import type {SurfState} from '../sim/surf.ts';
 
 const smooth=MathUtils.smootherstep;
@@ -121,7 +122,7 @@ export function createSurferBalance(body:Object3D,skeleton:Skeleton){
           proximal('FemurBend','knee',0),proximal('CalfBend','knee',1),proximal('DistalHamstring','knee',.20),proximal('KneeFlex','knee',.5),proximal('ProximalCalf','knee',.80)]:[]),
       arm:supportChain(bone(side+'Arm'),bone(side+'ForeArm'),bone(side+'Hand'),
         [helper('ForearmTwist',0),helper('WristFlex',.34),helper('PalmHeel',.68)]),
-      hand:bone(side+'Hand'),
+      hand:bone(side+'Hand'), foot:bone(side+'Foot'),
     };
   });
   const neutralPelvis=skeleton.boneInverses[skeleton.bones.indexOf(hips)].clone().invert();
@@ -136,6 +137,7 @@ export function createSurferBalance(body:Object3D,skeleton:Skeleton){
   const rings=skeleton.bones.filter(b=>/CalfBend|ProximalCalf|KneeFlex|DistalHamstring|FemurBend|FemurMid/.test(b.name));
   const bakedCenters=rings.map(b=>b.position.clone());
   const frame=new Quaternion(),across=new Vector3(),long=new Vector3(),p=new Vector3(),offset=new Vector3();
+  const up=new Vector3(),solePoint=new Vector3();
   let applied=false;
   function restore(){
     if(!applied)return;
@@ -168,6 +170,19 @@ export function createSurferBalance(body:Object3D,skeleton:Skeleton){
     const ribs=s.shoulderBalance*upright,hand=s.armBalance*upright;
     const difference=ribs-hand;
     const riding=s.mode==='ride'?(s.endless?1:smooth(s.modeTime,0,.35)):0;
+    // Targets are offsets from the authored trim stance. The back foot passes
+    // on the heel side. A planted foot stays fixed as the hips pass over it.
+    const walk=s.nose?.walk??0, strain=s.nose?.strain??0;
+    const reach=smooth(walk,0,1)+smooth(walk,2,3)*.54;
+    const lead=smooth(walk,1,2)*.65+smooth(walk,3,4)*.54;
+    const stepPhase=walk%1, lift=Math.sin(Math.PI*stepPhase)**2;
+    const steppingLeft=Math.floor(walk)%2===1;
+    const posture=smooth(walk,0,1.3);
+    const travel=(reach+lead)*.5;
+    if(walk>0)for(const {arm} of limbs)arm.anchor.addScaledVector(long,travel);
+    hips.position.z+=travel-.085*strain;
+    hips.position.y+=posture*(.09-.15*strain)+.025*lift;
+    hips.position.x+=(steppingLeft?-.028:.028)*lift;
     hips.position.x+=hip*(.021+.176*standing);
     hips.position.y-=standing*(.026+.042*riding)*Math.abs(hip);
     const roll=(b:Bone,angle:number)=>turnWorld(b,rotation.setFromAxisAngle(long,angle));
@@ -204,8 +219,26 @@ export function createSurferBalance(body:Object3D,skeleton:Skeleton){
       turnWorld(lumbar,rotation.setFromAxisAngle(hingeAxis,.60*correction));
       turnWorld(chest,rotation.setFromAxisAngle(hingeAxis,.40*correction));
     }
-    for(const {sign,clavicle,leg,arm,hand:wrist} of limbs){
-      leg.goal.copy(leg.anchor);leg.solve(0);
+    for(const {sign,clavicle,leg,arm,hand:wrist,foot} of limbs){
+      leg.goal.copy(leg.anchor);
+      if(walk>0){
+        const left=sign===1, delta=left?lead:reach;
+        body.worldToLocal(solePoint.copy(leg.anchor));
+        const rocker=boardSection(solePoint.z+delta).rocker-boardSection(solePoint.z).rocker;
+        solePoint.z+=delta;
+        solePoint.x+=sign*.055*lift*(left===steppingLeft?1:0);
+        if(left)solePoint.x-=.065*smooth(walk,3,4);
+        solePoint.y+=rocker+(left===steppingLeft?.12*lift:0);
+        leg.goal.copy(body.localToWorld(solePoint));
+      }
+      leg.solve(0);
+      if(walk>0){
+        // Turn each foot towards the tip during its own swing.
+        const angle=sign===1?.68*smooth(walk,1,2):1.16*smooth(walk,0,1);
+        turnWorld(foot,rotation.setFromAxisAngle(up.set(0,1,0).applyQuaternion(frame),angle));
+        const rockerSlope=.194*Math.pow(Math.max(0,solePoint.z)/1.68,2.2);
+        turnWorld(foot,rotation.setFromAxisAngle(across,-rockerSlope*posture));
+      }
       const height=body.worldToLocal(p.copy(arm.anchor)).y;
       const free=smooth(height,.085,.245);
       roll(clavicle,free*(-.21*hand-.34*difference));
@@ -214,6 +247,8 @@ export function createSurferBalance(body:Object3D,skeleton:Skeleton){
       // Let the low-side arm reach out around the rail. The elbow goes first;
       // the wrist opens farther across the board as the rotation slows down.
       offset.set(-.26*hand-.22*difference,sign*(.26*hand+.14*difference),sign*.08*hand);
+      offset.y+=posture*(.14+.23*strain);
+      offset.z+=sign*posture*(.12+.10*strain);
       arm.goal.addScaledVector(offset.applyQuaternion(frame),free);
       arm.takeLoad(clavicle,1-free);
       arm.solve(free);

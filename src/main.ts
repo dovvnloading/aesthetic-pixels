@@ -51,6 +51,9 @@ async function boot(){
  let activeDialog:HTMLDialogElement|null=null,loopFrame=0,last=performance.now(),uiTimer=0,toastTimer=0;
  const held=new Map<string,number>(), keys=new Set<string>();
  let pointerId:number|null=null,pointerSteer=0,padSteer=0,padButtons=0,tapSteer=0,tapUntil=0;
+ const noseButton=el<HTMLButtonElement>('nose-ride');
+ let nosePointer:number|null=null, accessibleHold=false, padNose=false, padNeedsRelease=false;
+ function noseHeld(){return keys.has(' ')||nosePointer!==null||accessibleHold||padNose}
  const coarse=matchMedia('(pointer:coarse)');
  const telemetry=lab||params.has('telemetry'),frameTimes:number[]=[];
  let bestStreak=0;
@@ -62,6 +65,8 @@ async function boot(){
   window.clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>node.hidden=true,3600);
  }
  function clearInput(){
+  if(nosePointer!==null&&noseButton.hasPointerCapture(nosePointer))noseButton.releasePointerCapture(nosePointer);
+  nosePointer=null;accessibleHold=false;padNeedsRelease=padNeedsRelease||padNose;padNose=false;
   held.clear();keys.clear();pointerSteer=tapSteer=0;tapUntil=0;
   if(pointerId!==null&&canvas.hasPointerCapture(pointerId))canvas.releasePointerCapture(pointerId);
   pointerId=null;
@@ -254,6 +259,9 @@ async function boot(){
   if(k==='escape'){e.preventDefault();if(photo)leavePhoto();else if(activeDialog)dismissDialog();else if(started)openDialog('pause-dialog');return}
   if(e.ctrlKey||e.altKey||e.metaKey||isField(e.target)||activeDialog)return;
   if(photo){if(k==='p'&&!e.repeat)leavePhoto();return}
+  if(started&&k===' '&&(!(e.target instanceof Element)||!e.target.closest('button,a')||e.target===noseButton)){
+   e.preventDefault();if(!e.repeat){keys.add(k);takeHelm()}return;
+  }
   if((k===' '||k==='enter')&&e.target instanceof Element&&e.target.closest('button,a'))return;
   if([' ','arrowleft','arrowright'].includes(k))e.preventDefault();
   if(e.repeat)return;
@@ -287,20 +295,34 @@ async function boot(){
   });
   b.addEventListener('click',e=>{if(e.detail===0&&!isPaused()){takeHelm();pulse(sign)}});
  }
+ noseButton.addEventListener('pointerdown',e=>{
+  if(!started||isPaused()||nosePointer!==null||e.button!==0)return;
+  e.preventDefault();takeHelm();nosePointer=e.pointerId;noseButton.setPointerCapture(e.pointerId);
+ });
+ for(const type of ['pointerup','pointercancel','lostpointercapture'] as const){
+  noseButton.addEventListener(type,e=>{if(e.pointerId===nosePointer)nosePointer=null});
+ }
+ noseButton.addEventListener('click',e=>{
+  if(e.detail===0&&started&&!isPaused()){takeHelm();accessibleHold=!accessibleHold}
+ });
  bindRail('touch-left',-1);bindRail('touch-right',1);
  window.addEventListener('resize',()=>{renderer.resize();updateUi()});coarse.addEventListener('change',updateUi);
  function pollGamepad(){
   let pad:Gamepad|null|undefined;
   try{pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.connected)}catch{}
-  if(!pad){padSteer=padButtons=0;return}
+  if(!pad){padSteer=padButtons=0;padNose=padNeedsRelease=false;return}
   const pressed=(i:number)=>Number(!!pad.buttons[i]?.pressed),x=pad.axes[0]??0;
   padSteer=Math.sign(x)*clamp((Math.abs(x)-.14)/.86,0,1)||pressed(15)-pressed(14);
   const now=pressed(0)+2*pressed(1)+4*pressed(9),down=now&~padButtons;padButtons=now;
+  const trigger=!!pressed(7);
+  if(!trigger)padNeedsRelease=false;
+  else if(!started||isPaused())padNeedsRelease=true;
+  padNose=trigger&&!padNeedsRelease;
   if(document.hidden)return;
   if(activeDialog||photo){if(down&6||activeDialog?.id==='pause-dialog'&&(down&1)){if(photo)leavePhoto();else dismissDialog()}return}
   if(!started&&(down&5))enterWater();
   else if(started&&(down&4))openDialog('pause-dialog');
-  if(padSteer&&started)takeHelm();
+  if((padSteer||padNose)&&started)takeHelm();
  }
  function steer(){
   const digital=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
@@ -320,10 +342,21 @@ async function boot(){
   el('surf-prompt').hidden=!started||!!inspection||!preferences.hints;
   el('prompt-text').textContent=recent?(run.lastGateMade?'Through the flags · '+run.streak+' in a row':'Next pair ahead'):
    run.gateIndex===0?'Steer between the flags':'Next pair · '+Math.max(0,Math.ceil(gate.distance-s.rideDistance))+' m';
+  const nose=s.nose, walking=!!nose&&(nose.walk>.01||nose.stumbled);
+  const prompt=el('surf-prompt');
+  noseButton.setAttribute('aria-pressed',String(started&&!drifting&&noseHeld()));
+  prompt.classList.toggle('nose-trim',walking);
+  const low=!!nose&&(nose.strain>.16||nose.walk/4>nose.support+.06);
+  prompt.classList.toggle('nose-low',walking&&low);
+  if(walking && nose){
+   const next=Math.min(4,Math.floor(nose.walk)+1)/4;
+   el('prompt-text').textContent=nose.stumbled?(nose.walk>.02?'Nose caught · back to the tail':'Release to reset'):
+    !noseHeld()?'Stepping back':low?'Nose dipping · release':nose.walk>=3.99?'Hang five':next>nose.support?'Soft shoulder · ease back':'Steady · step through';
+  }
   el('bank-needle').style.transform='rotate('+clamp(s.railAngle/.48,-1,1)*48+'deg)';
   const toGate=Math.max(0,gate.distance-s.rideDistance);
   const previousGate=run.gateIndex ? courseGate(run.gateIndex-1,preferences.direction,preferences.assist).distance : 0;
-  el('gate-progress').style.transform='scaleX('+clamp(1-toGate/(gate.distance-previousGate),0,1)+')';
+  el('gate-progress').style.transform='scaleX('+(walking&&nose?clamp(1-nose.strain,0,1):clamp(1-toGate/(gate.distance-previousGate),0,1))+')';
   el('surf-prompt').classList.toggle('clean-pass',recent&&run.lastGateMade);
   if(!started||activeDialog?.id==='report-dialog')drawForecast(el<HTMLCanvasElement>('swell-chart'),s);
   if(telemetry){
@@ -331,7 +364,7 @@ async function boot(){
    el('lab-output').textContent=JSON.stringify({mode:s.mode,endless:!!s.endless,tick:Math.round(s.time*60),time:s.time,
     x:s.x,y:s.y,z:s.z,yaw:s.yaw,rail:s.railAngle,vx:s.vx,speed:s.waterSpeed,face:s.face,steer:steer(),distance:s.rideDistance,
     gateIndex:run.gateIndex,gates:run.gates,streak:run.streak,gateX:gate.x,gateDistance:gate.distance,gateWidth:gate.halfWidth,
-    drift:drifting,rides:s.rides,paused:isPaused(),medianMs:sorted[Math.floor(sorted.length*.5)],p95Ms:sorted[Math.floor(sorted.length*.95)],...renderer.getStats()});
+    nose:s.nose,drift:drifting,rides:s.rides,paused:isPaused(),medianMs:sorted[Math.floor(sorted.length*.5)],p95Ms:sorted[Math.floor(sorted.length*.95)],...renderer.getStats()});
    el('lab-output').hidden=!lab;
   }
  }
@@ -342,7 +375,7 @@ async function boot(){
   const yaw=p.yaw+Math.atan2(Math.sin(s.yaw-p.yaw),Math.cos(s.yaw-p.yaw))*a;
   const lerp=(from:number,to:number)=>from+(to-from)*a;
   const phase=p.mode===s.mode||a>=1?s:p;
-    return {...phase,time:lerp(p.time,s.time),paddlePosture:lerp(p.paddlePosture,s.paddlePosture),
+    return {...phase,nose:p.nose&&s.nose?{...s.nose,walk:lerp(p.nose.walk,s.nose.walk),strain:lerp(p.nose.strain,s.nose.strain)}:s.nose,time:lerp(p.time,s.time),paddlePosture:lerp(p.paddlePosture,s.paddlePosture),
       modeTime:p.mode===s.mode?lerp(p.modeTime,s.modeTime):phase.modeTime,
       rideTime:lerp(p.rideTime,s.rideTime),rideDistance:lerp(p.rideDistance,s.rideDistance),
     x:lerp(p.x,s.x),y:lerp(p.y,s.y),z:lerp(p.z,s.z),yaw,
@@ -360,7 +393,7 @@ async function boot(){
   if(!isPaused()){
    if(surfLab?.active)surfLab.advance(dt);
    else if(!inspection){
-    run.step({steer:steer(),drift:!started||drifting,roomy:preferences.assist},started?dt:dt*.65);
+    run.step({steer:steer(),nose:started&&noseHeld(),drift:!started||drifting,roomy:preferences.assist},started?dt:dt*.65);
     if(started&&!drifting&&run.streak>bestStreak){
      bestStreak=run.streak;try{localStorage.setItem('aftertide.best-gate-streak',String(bestStreak))}catch{}
     }

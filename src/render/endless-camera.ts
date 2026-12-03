@@ -12,17 +12,21 @@ export class EndlessCamera {
   private x=0;
   private height=0;
   private direction=0;
+  private noseView=0;
   update(s:SurfState,aspect:number,angle:number,zoom:number,options:CameraOptions){
     const dt=s.time-this.lastTime,cut=!Number.isFinite(dt)||dt<0||dt>.3||this.direction!==s.breakDirection;
     this.lastTime=s.time;this.direction=s.breakDirection;
     const narrow=aspect<.8,intro=Boolean(options.intro),d=s.breakDirection;
-    const span=(narrow?17.2:10.9)*(intro?1.18:1);
+    const viewTarget=MathUtils.smoothstep(s.nose?.walk??0,0,3.3);
+    this.noseView+=(viewTarget-this.noseView)*(cut?1:1-Math.exp(-2.4*dt));
+    const profile=options.reducedMotion?0:this.noseView;
+    const span=(narrow?17.2:10.9)*(intro?1.18:1)*(1-.14*profile);
     const tangent=Math.tan(MathUtils.degToRad(43)/2);
     const room=Math.max(.1,Math.min(3.0,span*tangent*aspect*.59/zoom-1.05));
     const center=coastLine(s.rideDistance);
-    const targetX=s.x-MathUtils.clamp(s.x-center,-room,room);
+    const targetX=s.x-MathUtils.clamp(s.x-center,-room,room)*(1-.60*profile);
     this.x+=(targetX-this.x)*(cut?1:1-Math.exp(-6*dt));
-    const azimuth=(intro?.34:narrow?.065:.205)*d;
+    const azimuth=((intro?.34:narrow?.065:.205)+profile*(narrow?.33:.55))*d;
     const eye=this.lens.position;
     const cx=this.x+(intro&&!narrow?1.1*d:0),cz=s.z-.45;
     eye.set(cx+Math.sin(azimuth)*span,0,cz+Math.cos(azimuth)*span);

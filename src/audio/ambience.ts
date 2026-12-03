@@ -1,4 +1,5 @@
 import paddleUrl from './assets/paddle.mp3';
+import {bowPressure} from '../sim/nose-ride.ts';
 import railUrl from './assets/rail.mp3';
 import coveUrl from './assets/cove-surf.mp3';
 import outsideLine from './assets/outside-line.mp3';
@@ -206,7 +207,8 @@ export class OceanAudio {
       breeze.start();
       this.nextHeadland = ctx.currentTime + this.headland.duration + 19 + Math.random() * 33;
     }
-    this.rail?.gain.gain.setTargetAtTime(isRiding ? motion * (.14 + Math.min(1,Math.abs(state.bank)) * .24) : 0,ctx.currentTime,.22);
+    const noseWash=bowPressure(state.nose)*.50;
+    this.rail?.gain.gain.setTargetAtTime(isRiding ? motion * (.14 + Math.min(1,Math.abs(state.bank)) * .24 + noseWash) : 0,ctx.currentTime,.22);
     this.railPan?.pan.setTargetAtTime(state.bank * .6,ctx.currentTime,.24);
     const stroke = Math.floor(state.time * 2 / PADDLE_CYCLE_SECONDS);
     if (this.stroke && state.paddlePosture > .9 && stroke !== this.lastStroke && (state.mode === 'paddle' || state.mode === 'approach')) {

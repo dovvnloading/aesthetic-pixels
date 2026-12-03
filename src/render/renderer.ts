@@ -13,6 +13,7 @@ import {createRiderReflection} from './rider-reflection.ts';
 import { createWake } from './wake.ts';
 import {EndlessCamera} from './endless-camera.ts';
 import {createCourseBuoys} from './course-buoys.ts';
+import {bowPressure} from '../sim/nose-ride.ts';
 import {courseGate} from '../sim/endless.ts';
 import type { LightMode, StudyMode, Paintings } from './paint.ts';
 
@@ -113,6 +114,7 @@ export class CoastalRenderer {
     this.sea.water.position.set(Math.round(s.x/2)*2,0,Math.round(s.z/2)*2);
     u.time.value=s.time;u.direction.value=s.breakDirection;
     u.rider.value.set(s.x,s.z);u.heading.value.set(Math.sin(s.yaw),Math.cos(s.yaw));
+    u.bowLoad.value=bowPressure(s.nose);
     u.hull.value.set(s.y,Math.tan(s.pitch),Math.tan(s.bank)/Math.cos(s.pitch),s.waterSpeed);
     const blend=reset?1:smooth(5,dt);
     u.lightMix.value=Math.min(1,u.lightMix.value+(reset?1:dt*1.7));
